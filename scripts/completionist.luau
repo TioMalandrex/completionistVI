@@ -3,6 +3,7 @@
 -- game sets it as your destination, with its own pin and route. Needs VISE 0.6.0 or newer.
 --
 -- Open: F3, or R3 + D-pad down. Both can be changed on the Settings page.
+-- The PS5 version runs this same file (ps5/mod).
 
 local UI = require("ui_kit")
 local GameUI = require("game_ui")
@@ -33,21 +34,35 @@ local PADS: { [string]: { string } } = {
     down = { "R3", "DPAD_DOWN" }, up = { "R3", "DPAD_UP" }, left = { "R3", "DPAD_LEFT" }, right = { "R3", "DPAD_RIGHT" }, sticks = { "L3", "R3" },
 }
 local SETTINGS: { any } = {
-    { id = "key", name = "Open With (Keyboard)", start = "F3", hint = "The key that opens this menu.",
+    { id = "key", name = "Keyboard Shortcut", start = "F3", hint = "The key that opens and closes this menu.",
         choices = { { "F3", "F3" }, { "F4", "F4" }, { "F6", "F6" }, { "F8", "F8" }, { "F9", "F9" }, { "F11", "F11" } } },
-    { id = "pad", name = "Open With (Controller)", start = "down", hint = "Hold the stick in, then press the second button.",
+    { id = "pad", name = "Controller Shortcut", start = "down", hint = "Opens and closes this menu. Hold the stick in, then press the second button.",
         choices = { { "down", "R3 + Down" }, { "up", "R3 + Up" }, { "left", "R3 + Left" }, { "right", "R3 + Right" }, { "sticks", "L3 + R3" } } },
-    { id = "alert", name = "Nearby Alerts", start = 100, hint = "Tells you when you pass a collectible you have not found yet.",
-        choices = { { 0, "Off" }, { 50, "50 m" }, { 100, "100 m" }, { 200, "200 m" } } },
-    { id = "go_on", name = "Go On by Itself", start = true, hint = "When the game counts a spot, set the next closest one of its kind.",
-        choices = { { true, "On" }, { false, "Off" } } },
-    { id = "tour", name = "Stops in a Tour", start = 10, hint = "How many spots a tour takes you through.",
-        choices = { { 5, "5" }, { 10, "10" }, { 15, "15" }, { 20, "20" } } },
-    { id = "shown", name = "Spots Shown on the Map", start = 24, hint = "How many of the closest spots \"Show on map\" marks.",
-        choices = { { 12, "12" }, { 24, "24" }, { 48, "48" } } },
-    { id = "size", name = "Size of a Marked Spot", start = 60, hint = "How big the shaded circle around a single spot is.",
+    { id = "hint", name = "Hint Level", start = 0, choices = { -- how far the circle reaches; 0: none
+        { 150, "Very low: 150 m", "Hidden things only get a wide circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
+        { 100, "Low: 100 m", "Hidden things only get a circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
+        { 50, "Medium: 50 m", "Hidden things only get a small circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
+        { 0, "High: exact spot", "Routes and distances lead to the exact spot." } } },
+    { id = "alert", name = "Nearby Alerts", start = 100, hint = "Shows a message when you come this close to a collectible you have not found yet.",
+        choices = { { 0, "Off", "No message when you pass a collectible you have not found yet." }, { 50, "50 m" }, { 100, "100 m" }, { 200, "200 m" } } },
+    { id = "go_on", name = "Auto Next Destination", start = true, choices = {
+        { true, "On", "When you find the spot you were sent to, the closest one of the same kind becomes your new destination." },
+        { false, "Off", "When you find the spot you were sent to, the route ends. You pick the next one yourself." } } },
+    { id = "tour", name = "Tour Length", start = 10, hint = "A tour leads you past the closest spots of one kind, one after the other. This is how many stops it has.",
+        choices = { { 5, "5 stops" }, { 10, "10 stops" }, { 15, "15 stops" }, { 20, "20 stops" } } },
+    { id = "shown", name = "Spots on the Map", start = 24, hint = "\"Show on map\" in a list draws circles on the game's map. This is how many, the closest first.",
+        choices = { { 12, "12 spots" }, { 24, "24 spots" }, { 48, "48 spots" } } },
+    { id = "size", name = "Circle Size", start = 60, hint = "How far the circles of tours and \"Show on map\" reach around a spot. The hint level has its own size.",
         choices = { { 30, "30 m" }, { 60, "60 m" }, { 100, "100 m" }, { 150, "150 m" } } },
 }
+local PS5 = (vise :: any).platform == "ps5"
+if PS5 then
+    table.remove(SETTINGS, 1) -- no keyboard
+    for action, name in pairs({ accept = "\u{D7}", back = "O", alt = "Square", extra = "Triangle", tab_left = "L1", tab_right = "R1" }) do
+        Input.bind(action, nil, nil, nil, name)
+    end
+    Input.set_device("pad")
+end
 local set: { [string]: any } = {}
 do
     local saved = vise.storage.get("settings")
@@ -211,8 +226,30 @@ local function read_player()
     end
 end
 
+-- Below the high hint level, the menu works with a circle (set.hint metres) for hidden things. The spot is somewhere in it, never in the middle.
+for _, id in ipairs({ "waink", "card", "doubloon", "ocio", "watch", "playlist", "style", "book", "flamingo", "underwater", "tag", "mural", "art",
+    "kirk", "wyman", "meteorite", "sit", "egg", "scoop" }) do
+    by_id[id].hidden = true
+end
+local revealed: { [string]: boolean } = {} -- codes and exact spots the player asked for
+
+local function vague(s: Spot): boolean
+    return set.hint > 0 and s.cat.hidden == true and not revealed[s.id] and not found[s.id]
+end
+
+-- Where the menu says it is. The same circle every time, or a few looks would give the spot away.
+local function place(s: Spot): (number, number)
+    if not vague(s) then
+        return s.x, s.y
+    end
+    local turn = (s.x * 12.9898 + s.y * 78.233) % (math.pi * 2)
+    local off = set.hint * (0.2 + (s.x * 7.31 + s.y * 3.17) % 90 / 150)
+    return s.x + math.cos(turn) * off, s.y + math.sin(turn) * off
+end
+
 local target: Spot? = nil
-local function distance(s: Spot): number
+-- exact: to the real spot, also with low hints.
+local function distance(s: Spot, exact: boolean?): number
     if s.nowhere then
         return math.huge
     end
@@ -231,7 +268,11 @@ local function distance(s: Spot): number
         end
         return math.max(0, best)
     end
-    return math.sqrt((s.x - px) ^ 2 + (s.y - py) ^ 2)
+    local x, y = s.x, s.y
+    if not exact then
+        x, y = place(s)
+    end
+    return math.sqrt((x - px) ^ 2 + (y - py) ^ 2)
 end
 
 local COMPASS = { "E", "NE", "N", "NW", "W", "SW", "S", "SE" }
@@ -242,17 +283,23 @@ local function where(s: Spot): string
     local d = distance(s)
     if d == 0 then
         return "here"
+    elseif vague(s) then
+        if d < set.hint then
+            return "around here"
+        end
+        d = math.floor(d / 50 + 0.5) * 50
     end
     local far = if d < 1000 then string.format("%d m", math.floor(d + 0.5)) else string.format("%.1f km", d / 1000)
-    local turn = math.floor(math.atan2(s.y - py, s.x - px) / (math.pi / 4) + 0.5) % 8
+    local x, y = place(s)
+    local turn = math.floor(math.atan2(y - py, x - px) / (math.pi / 4) + 0.5) % 8
     return far .. " " .. COMPASS[turn + 1]
 end
 
-local function nearest(cat: any): Spot?
+local function nearest(cat: any, exact: boolean?): Spot?
     local best, best_d = nil :: Spot?, math.huge
     for _, s in ipairs(cat.spots) do
         if not found[s.id] then
-            local d = distance(s)
+            local d = distance(s, exact)
             if d < best_d then
                 best, best_d = s, d
             end
@@ -318,6 +365,17 @@ local function sync_keyed(cat: any)
     end
 end
 
+-- The game counted one more: it is the closest spot, if you are there.
+local function one_more(cat: any, near: number)
+    local s = nearest(cat, true)
+    if s ~= nil and has_pos and distance(s, true) <= near then
+        found[s.id] = true
+        ticked[s.id] = true -- the game only says how many, not which
+        save_ticks()
+        log(s.id .. " ticked: the game counted one more here")
+    end
+end
+
 local function sync_count(cat: any)
     local n, all = 0, 0
     for _, h in ipairs(cat.live) do
@@ -331,17 +389,19 @@ local function sync_count(cat: any)
     end
     local before = cat.seen
     cat.seen, cat.total = n, all
-    if before == nil or n ~= before + 1 then
-        return
+    if before ~= nil and n == before + 1 then
+        one_more(cat, NEAR)
     end
-    local s = nearest(cat)
-    if s ~= nil and has_pos and distance(s) <= NEAR then
-        found[s.id] = true
-        ticked[s.id] = true -- the game only says how many, not which
-        save_ticks()
-        log(s.id .. " ticked: the game counted one more here")
+end
+
+-- Gym memberships: only a number too, in the statistics.
+by_id.gym.counter = "gymmembershipowned"
+local function sync_counter(cat: any)
+    local n = stat(cat.counter, nil, nil) or 0
+    if cat.seen ~= nil and n == cat.seen + 1 then
+        one_more(cat, 120) -- gyms are big
     end
-    return
+    cat.seen = n
 end
 
 -- Jumps, flights and meditation spots: the game's own mark for each.
@@ -396,7 +456,7 @@ end
 
 local synced: { any } = {}
 for _, cat in ipairs(cats) do
-    if cat.keyed or cat.live ~= nil or cat.done ~= nil or cat.burns or cat.kind ~= nil or cat.base ~= nil then
+    if cat.keyed or cat.live ~= nil or cat.done ~= nil or cat.burns or cat.kind ~= nil or cat.base ~= nil or cat.counter ~= nil then
         table.insert(synced, cat)
     end
 end
@@ -421,6 +481,8 @@ local function sync_next(after: any)
         sync_names(cat)
     elseif cat.live ~= nil then
         sync_count(cat)
+    elseif cat.counter ~= nil then
+        sync_counter(cat)
     end
     recount()
 end
@@ -433,7 +495,8 @@ local overall: number? = nil
 -- line.part: 0 to 1 for the bar. line.value: the text. line.done: nothing left to do.
 local function read_line(l: any)
     if l.set ~= nil then
-        l.value = l.set.choices[choice(l.set)][2]
+        local c = l.set.choices[choice(l.set)]
+        l.value, l.hint = c[2], c[3] or l.set.hint
         return
     end
     local pct = if l.pct ~= nil then stat("totalprogressmade", l.pct) else nil
@@ -508,61 +571,6 @@ local function read_pages()
     end
 end
 
--- Destination -----------------------------------------------------------------------------
--- The game's own destination marker: its pin on the map and its route on the radar.
-
-local target_age = 0
-local here: Spot? = nil -- the spot we sent the player to, until the game counts it
-
--- A tour: the closest spots of a list, one after the other.
-type Tour = { cat: any, stops: { Spot }, i: number, there: boolean }
-local tour: Tour? = nil
-
-local function at_target(s: Spot): boolean
-    local d = GameUI.map.destination.get()
-    return d ~= nil and math.abs(d.x - s.x) < 5 and math.abs(d.y - s.y) < 5
-end
-
-local function clear_target()
-    local s = target
-    target = nil
-    -- a destination the player has set since then is theirs: leave it
-    if s ~= nil and at_target(s) then
-        GameUI.map.destination.clear()
-        log("destination cleared")
-    end
-end
-
-local function set_target(s: Spot)
-    local ok, why = GameUI.map.destination.set_coords({ x = s.x, y = s.y, z = s.z })
-    if not ok then
-        log("no destination: " .. tostring(why))
-        UI.notify("The game did not take the destination.", { title = "Completionist" })
-        return
-    end
-    target, target_age, here = s, 0, s
-    log(string.format("destination %s (%.1f, %.1f)", s.id, s.x, s.y))
-end
-
--- The game has counted the spot the player was sent to: on to the next one.
-local function go_on()
-    local s = here
-    if s == nil or not found[s.id] then
-        return
-    end
-    here = nil
-    local was = target
-    if was ~= nil and was ~= s then
-        return
-    end
-    clear_target()
-    local n = if set.go_on and tour == nil then nearest(s.cat) else nil
-    if n ~= nil and GameUI.map.destination.get() == nil then
-        set_target(n)
-        UI.notify("Next: " .. n.name .. ", " .. where(n) .. ".", { title = s.name .. " done" })
-    end
-end
-
 -- Shaded areas on the game's map ------------------------------------------------------------
 
 local AREA_STYLE = 0xDE4F6F5C -- the game's own purple search area
@@ -603,6 +611,7 @@ local function unshade(key: string): boolean
     end
     wipe(shades[i])
     table.remove(shades, i)
+    log(key .. ": off the map")
     return true
 end
 
@@ -622,6 +631,84 @@ local function shade(key: string, name: string, at: { number }, cat: any, spots:
     log(string.format("%s: %d of %d areas on the map", key, #s.ids, #at / 4))
 end
 
+-- Destination -----------------------------------------------------------------------------
+-- The game's own destination marker: its pin on the map and its route on the radar.
+
+local target_age = 0
+local target_x, target_y = 0, 0 -- where its pin is
+local here: Spot? = nil -- the spot we sent the player to, until the game counts it
+
+-- A tour: the closest spots of a list, one after the other.
+type Tour = { cat: any, stops: { Spot }, i: number, there: boolean }
+local tour: Tour? = nil
+
+local function at_target(): boolean
+    local d = GameUI.map.destination.get()
+    return d ~= nil and math.abs(d.x - target_x) < 5 and math.abs(d.y - target_y) < 5
+end
+
+-- Low hints: the circle around the destination stays after you arrive, until the spot is found.
+local function looked_for(): Spot?
+    local i = shade_index("look")
+    return if i ~= nil then (shades[i].spots :: any)[1] else nil
+end
+
+local function going(s: Spot?): boolean
+    return s ~= nil and (target == s or looked_for() == s)
+end
+
+local function clear_target()
+    local s = target
+    target = nil
+    -- a destination the player has set since then is theirs: leave it
+    if s ~= nil and at_target() then
+        GameUI.map.destination.clear()
+        log("destination cleared")
+    end
+end
+
+local function drop_target()
+    clear_target()
+    unshade("look")
+end
+
+local function set_target(s: Spot)
+    local x, y = place(s)
+    local ok, why = GameUI.map.destination.set_coords({ x = x, y = y, z = s.z })
+    if not ok then
+        log("no destination: " .. tostring(why))
+        UI.notify("The game did not take the destination.", { title = "Completionist" })
+        return
+    end
+    target, target_age, here = s, 0, s
+    target_x, target_y = x, y
+    if vague(s) and tour == nil then
+        shade("look", s.name, { x, y, s.z, set.hint }, s.cat, { s })
+    else
+        unshade("look")
+    end
+    log(string.format("destination %s (%.1f, %.1f)", s.id, x, y))
+end
+
+-- The game has counted the spot the player was sent to: on to the next one.
+local function go_on()
+    local s = here
+    if s == nil or not found[s.id] then
+        return
+    end
+    here = nil
+    local was = target
+    if was ~= nil and was ~= s then
+        return
+    end
+    drop_target()
+    local n = if set.go_on and tour == nil then nearest(s.cat) else nil
+    if n ~= nil and GameUI.map.destination.get() == nil then
+        set_target(n)
+        UI.notify("Next: " .. n.name .. ", " .. where(n) .. ".", { title = s.name .. " done" })
+    end
+end
+
 -- The closest spots of a list still to find.
 local function shade_list(cat: any)
     local left: { Spot } = {}
@@ -638,7 +725,8 @@ local function shade_list(cat: any)
     for i = 1, math.min(set.shown, #left) do
         local s = left[i]
         table.insert(spots, s)
-        for _, v in ipairs({ s.x, s.y, s.z, set.size }) do
+        local x, y = place(s)
+        for _, v in ipairs({ x, y, s.z, if vague(s) then set.hint else set.size }) do
             table.insert(at, v)
         end
     end
@@ -656,7 +744,9 @@ local function keep_shades()
         for _, p in ipairs(s.spots or {}) do
             redo = redo or found[p.id] == true
         end
-        if redo then
+        if redo and s.key == "look" then
+            unshade("look")
+        elseif redo then
             shade_list(s.cat)
         elseif s.ids[1] ~= nil then
             local ok, x, y = pcall(vise.native.call, "MAP::GET_BLIP_COORDS", "i32->v3", s.ids[1])
@@ -674,6 +764,10 @@ end
 
 local LEFT_BEHIND = 60 -- metres from a stop, after reaching it: on to the next one
 
+local function left_behind(s: Spot): number
+    return LEFT_BEHIND + (if vague(s) then set.hint else 0)
+end
+
 local function end_tour()
     tour = nil
     unshade("tour")
@@ -682,8 +776,9 @@ end
 local function tour_length(a: { Spot }): number
     local n, x, y = 0, px, py
     for _, s in ipairs(a) do
-        n += math.sqrt((s.x - x) ^ 2 + (s.y - y) ^ 2)
-        x, y = s.x, s.y
+        local sx, sy = place(s)
+        n += math.sqrt((sx - x) ^ 2 + (sy - y) ^ 2)
+        x, y = sx, sy
     end
     return n
 end
@@ -709,14 +804,15 @@ local function plan_tour(cat: any): { Spot }
     while #left > 0 do
         local best, at = math.huge, 1
         for i, s in ipairs(left) do
-            local d = (s.x - x) ^ 2 + (s.y - y) ^ 2
+            local sx, sy = place(s)
+            local d = (sx - x) ^ 2 + (sy - y) ^ 2
             if d < best then
                 best, at = d, i
             end
         end
         local s = table.remove(left, at) :: Spot
         table.insert(stops, s)
-        x, y = s.x, s.y
+        x, y = place(s)
     end
     local better = true
     while better do
@@ -756,7 +852,8 @@ local function go_to_stop()
     local at = {}
     for i = t.i, #t.stops do
         local p = t.stops[i]
-        for _, v in ipairs({ p.x, p.y, p.z, set.size }) do
+        local x, y = place(p)
+        for _, v in ipairs({ x, y, p.z, if vague(p) then set.hint else set.size }) do
             table.insert(at, v)
         end
     end
@@ -792,13 +889,33 @@ local function follow_tour()
         end
         go_to_stop()
     elseif t.there then
-        if has_pos and distance(s) > LEFT_BEHIND then
+        if has_pos and distance(s) > left_behind(s) then
             t.i += 1
             go_to_stop()
         end
     elseif target ~= s then
         log("tour left") -- the player chose something else
         end_tour()
+    end
+end
+
+-- The hint level has changed, or one spot (s) was shown or hidden again: everything on the map follows.
+local function hints_changed(s: Spot?)
+    for _, a in ipairs(table.clone(shades)) do
+        if string.sub(a.key, 1, 5) == "list-" and (s == nil or s.cat == a.cat) then
+            shade_list(a.cat)
+        end
+    end
+    local t = tour
+    if t ~= nil then
+        if s == nil or t.stops[t.i] == s then
+            go_to_stop()
+        end
+        return
+    end
+    local now = target or looked_for()
+    if now ~= nil and (s == nil or s == now) then
+        set_target(now)
     end
 end
 
@@ -830,7 +947,7 @@ local function near_alert(menu_open: boolean)
     if best ~= nil then
         told[best.id] = true
         alert_age = 0
-        UI.notify(best.name .. ", " .. where(best), { title = best_cat.name })
+        UI.notify(if vague(best) then best.name .. " is close. Look around." else best.name .. ", " .. where(best), { title = best_cat.name })
         log("nearby: " .. best.id)
     end
 end
@@ -857,17 +974,52 @@ local C = {
     track = { 255, 255, 255, 0.12 },
     line = { 255, 255, 255, 0.07 },
 }
+
+-- PS5 has no game notices for us, so the messages are drawn here: one at a time, under the money. They wait while the
+-- menu is open, because the game shows only so many pieces in a frame.
+local screen: any = { is_open = false }
+if PS5 then
+    local waiting: { { title: string, body: string, age: number, time: number } } = {}
+    UI.hooks.notice = function(_kind: string, title: string, body: string): (any, any)
+        if #waiting >= 4 then
+            table.remove(waiting, 2) -- the newest ones matter
+        end
+        table.insert(waiting, { title = title, body = body, age = 0, time = 4 + #body / 15 })
+        return true
+    end
+    UI.hud(function(dt: number)
+        local m = waiting[1]
+        if m == nil or screen.is_open then
+            return
+        end
+        m.age += dt
+        if m.age >= m.time then
+            table.remove(waiting, 1)
+            return
+        end
+        local w = 440
+        local _, h = Draw.text(m.body, 0, 0, { size = 24, wrap = w - 48, measure = true })
+        local top = if m.title ~= "" then 48 else 16
+        local x, y = Draw.width() - w - 48, 150
+        Draw.set_alpha(math.clamp(math.min(m.age, m.time - m.age) / 0.25, 0, 1))
+        Draw.rect(x, y, w, top + h + 16, C.panel)
+        Draw.rect(x, y, 6, top + h + 16, C.pink)
+        if m.title ~= "" then
+            Draw.text(m.title, x + 26, y + 14, { size = 22, color = C.pink, face = "bold", max_width = w - 48 })
+        end
+        Draw.text(m.body, x + 26, y + top, { size = 24, color = C.text, wrap = w - 48 })
+        Draw.set_alpha(1)
+    end)
+end
 local DPAD = { left = "Left:", right = "right" } -- arrow keys, or the D-pad
 local FILTERS = { "To find", "Found", "All" }
 
-local screen: any = { is_open = false }
 local open_cat: any = nil
 local filter = 1
 local page_i, line_i, spot_i, top_row = 1, 1, 1, 1
 local list: { Spot } = {}
 local age = 0
 local near_line: any, near_text = nil, "" -- the closest spot of the line picked
-local revealed: { [string]: boolean } = {} -- codes the player asked for
 
 local function build_list()
     table.clear(list)
@@ -938,6 +1090,9 @@ function screen.update(_self: any, dt: number): boolean
         if line.set ~= nil and (Input.pressed("accept") or Input.pressed("right") or Input.pressed("left")) then
             change(line.set, if Input.pressed("left") then -1 else 1)
             read_line(line)
+            if line.set.id == "hint" then
+                hints_changed(nil)
+            end
         elseif Input.pressed("tab_left") or Input.pressed("tab_right") then
             page_i = (page_i - 1 + (if Input.pressed("tab_right") then 1 else -1)) % #PAGES + 1
             line_i = 1
@@ -957,9 +1112,9 @@ function screen.update(_self: any, dt: number): boolean
         elseif Input.pressed("extra") and cat ~= nil then
             go_nearest(cat)
         elseif Input.pressed("alt") then
-            if target ~= nil or tour ~= nil then
+            if target ~= nil or tour ~= nil or looked_for() ~= nil then
                 end_tour()
-                clear_target()
+                drop_target()
             elseif cat ~= nil and not cat.areas and cat ~= near_cat then
                 start_tour(cat)
             end
@@ -991,8 +1146,9 @@ function screen.update(_self: any, dt: number): boolean
         if not unshade("list-" .. open_cat.id) then
             shade_list(open_cat)
         end
-    elseif s ~= nil and s.code ~= nil and Input.pressed("right") then
+    elseif s ~= nil and Input.pressed("right") and (s.code ~= nil or (set.hint > 0 and s.cat.hidden and not found[s.id])) then
         revealed[s.id] = if revealed[s.id] then nil else true
+        hints_changed(s)
     elseif s ~= nil and s.areas ~= nil and Input.pressed("accept") then
         if not unshade(s.id) then
             shade(s.id, s.name, s.areas, s.cat)
@@ -1000,15 +1156,15 @@ function screen.update(_self: any, dt: number): boolean
     elseif s ~= nil and Input.pressed("accept") then
         if s.nowhere then
             return true
-        elseif target == s then
-            clear_target()
+        elseif going(s) then
+            drop_target()
         else
             set_target(s)
         end
     elseif s ~= nil and Input.pressed("alt") then
         set_found(s, not found[s.id])
-        if target == s then
-            clear_target()
+        if going(s) then
+            drop_target()
         end
         if here == s then
             here = nil
@@ -1071,12 +1227,30 @@ local function row(n: number, label: string, value: string, on: boolean, mark: b
     Draw.text(label, tx, y + 15 - up, { size = 25, color = colour, max_width = W - PAD * 2 - 190 - (tx - X - PAD) })
 end
 
+-- A button's name; on PS5 its symbol. Returns the width. Outlines are a shape with a smaller one on top: the game
+-- draws a limited number of pieces.
+local function button_name(action: string, x: number, y: number): number
+    local name = Input.name(action)
+    if PS5 and name == "Square" then
+        Draw.rect(x, y + 4, 16, 16, C.pink)
+        Draw.rect(x + 2.5, y + 6.5, 11, 11, C.panel)
+        return 16
+    elseif PS5 and name == "Triangle" then
+        Draw.shape("tri_down", x - 2, y - 3, 22, 30, C.pink, 180)
+        Draw.shape("tri_down", x + 3, y + 5, 12, 16, C.panel, 180)
+        return 18
+    end
+    if PS5 and action == "accept" then
+        return Draw.text(name, x, y - 5, { size = 30, color = C.pink, face = "bold" }) -- a small sign in this font
+    end
+    return Draw.text(name, x, y, { size = 20, color = C.pink, face = "bold" })
+end
+
 local function hints(a: { { string } })
     local x = X + PAD
     local y = Y + H - 40
     for _, h in ipairs(a) do
-        local key = Input.name(h[1])
-        local w = Draw.text(key, x, y, { size = 20, color = C.pink, face = "bold" })
+        local w = button_name(h[1], x, y)
         local w2 = Draw.text(h[2], x + w + 7, y, { size = 20, color = C.text })
         x += w + w2 + 26
     end
@@ -1132,7 +1306,7 @@ function screen.draw(_self: any, _top: boolean)
             if near_text ~= "" then
                 table.insert(h, { "extra", "Nearest" })
             end
-            if target ~= nil or tour ~= nil then
+            if target ~= nil or tour ~= nil or looked_for() ~= nil then
                 table.insert(h, { "alt", "Clear" })
             elseif near_text ~= "" and not c.areas and c ~= near_cat then
                 table.insert(h, { "alt", "Tour" })
@@ -1150,7 +1324,7 @@ function screen.draw(_self: any, _top: boolean)
         local i = top_row + n - 1
         local s = list[i]
         if s ~= nil then
-            row(n, s.name, where(s), i == spot_i, target == s or (s.areas ~= nil and shade_index(s.id) ~= nil), found[s.id] == true)
+            row(n, s.name, where(s), i == spot_i, going(s) or (s.areas ~= nil and shade_index(s.id) ~= nil), found[s.id] == true)
         end
     end
     if #list == 0 then
@@ -1179,6 +1353,9 @@ function screen.draw(_self: any, _top: boolean)
         if cat == near_cat then
             note = s.cat.name .. (if note ~= "" then ". " else "") .. note
         end
+        if vague(s) then
+            note = (if cat == near_cat then s.cat.name .. ". " else "") .. "It is somewhere in a circle of " .. set.hint .. " m. Press " .. DPAD.right .. " to show the exact spot."
+        end
         if note ~= "" then
             Draw.text(note, X + PAD, foot, { size = 20, color = C.text, wrap = W - PAD * 2 })
         end
@@ -1192,7 +1369,7 @@ function screen.draw(_self: any, _top: boolean)
         hints({ { "alt", if found[s.id] then "Not found" else "Found" }, { "back", "Back" } })
         return
     end
-    hints({ { "accept", if s ~= nil and target == s then "Clear" else "Route" },
+    hints({ { "accept", if going(s) then "Clear" else "Route" },
         { "alt", if s ~= nil and found[s.id] then "Not found" else "Found" }, { "extra", "Nearest" }, { "back", "Back" } })
 end
 
@@ -1245,7 +1422,7 @@ vise.on_tick(function(dt: number)
         pad_shortcut()
     end
     UI.tick(dt)
-    if Input.combo("completionist-" .. set.key, set.key, nil) then
+    if not PS5 and Input.combo("completionist-" .. set.key, set.key, nil) then
         UI.toggle_open(screen)
     end
     if not vise.native.available() then
@@ -1273,21 +1450,25 @@ vise.on_tick(function(dt: number)
     local t = target
     if t ~= nil then
         target_age += 1
-        if has_pos and distance(t) < ARRIVE then
+        if has_pos and distance(t) < (if vague(t) then set.hint else ARRIVE) then
             clear_target()
             told[t.id] = true -- no "nearby" message for it as well
             if tour ~= nil and tour.stops[tour.i] == t then
                 tour.there = true
             end
             UI.notify(if t.areas ~= nil then "It lives around here." .. (if t.note ~= nil then " " .. t.note else "")
+                elseif vague(t) then "It is somewhere around here. Look for it."
                 elseif t.code ~= nil then "It needs a code. The menu can show it."
                 elseif t.note ~= nil then t.note else t.name .. " is right here.", { title = t.name })
         elseif target_age == 4 then
-            log("the game shows the destination: " .. tostring(at_target(t)))
-        elseif target_age > 4 and not at_target(t) then
+            log("the game shows the destination: " .. tostring(at_target()))
+        elseif target_age > 4 and not at_target() then
             target = nil -- reached, or changed on the map
-            if tour ~= nil and has_pos and tour.stops[tour.i] == t and distance(t) < LEFT_BEHIND then
+            local reached = has_pos and distance(t) < left_behind(t)
+            if reached and tour ~= nil and tour.stops[tour.i] == t then
                 tour.there = true
+            elseif not reached then
+                unshade("look")
             end
         end
     end

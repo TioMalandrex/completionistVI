@@ -41,16 +41,16 @@ jobs:
       - uses: actions/checkout@v7
       - id: tools
         uses: actions/cache@v6
-        with: { path: ~/ps5dev, key: ps5-llvm-23.1.8-sdk-0.50 }
+        with: { path: ~/ps5dev, key: ps5-llvm-23.1.8-sdk-0.50-luau-0.750-vise-0.6.0 }
       - name: Get the compiler and the PS5 SDK
         if: steps.tools.outputs.cache-hit != 'true'
         run: bash ps5/get_tools.sh
       - name: Build
         run: |
-          bash ps5/build.sh
-          mkdir -p dist && cp ps5/completionist-ps5-test.elf "dist/Completionist-PS5-$VERSION.elf"
+          bash ps5/mod/build.sh
+          mkdir -p dist && cp ps5/completionist-ps5.elf "dist/Completionist-PS5-$VERSION.elf"
       - name: Test against the fake game
-        run: bash ps5/test.sh
+        run: bash ps5/mod/test.sh
       - uses: actions/upload-artifact@v7
         with: { name: ps5, path: dist/*.elf, if-no-files-found: error }
 
@@ -62,6 +62,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { path: dist, merge-multiple: true }
       - name: Make a draft release
@@ -69,4 +70,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" dist/* --draft --verify-tag --title "Completionist $TAG" --generate-notes
+        run: gh release create "$TAG" dist/* THIRD_PARTY_NOTICES.txt --draft --verify-tag --title "Completionist $TAG" --notes-file CHANGELOG.md

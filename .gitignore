@@ -6,3 +6,4 @@ tools/make_probe.py
 tools/flatten_collectibles.py
 ps5/build/
 ps5/*.elf
+ps5/mod/build/

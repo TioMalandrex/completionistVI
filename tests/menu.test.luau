@@ -198,3 +198,85 @@ T.test("the shortcut can be changed", function()
     tap("RIGHT")
     T.logged("settings: key F4")
 end)
+
+T.test("low hints lead to an area, right shows the exact spot", function()
+    local ADD = "MAP::BLIP_ADD_FOR_RADIUS"
+    T.fake(ADD, "i32", 77)
+    T.fake("MAP::IS_WAYPOINT_ACTIVE", "b", false)
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -2000, 2000, 0)
+    tap("DOWN")
+    tap("DOWN")
+    tap("RIGHT")
+    T.logged("settings: hint 150")
+    tap("E")
+    tap("E")
+    tap("E") -- Exploration
+    for _ = 1, 7 do
+        tap("DOWN")
+    end
+    tap("RETURN") -- flamingos
+    tap("RETURN") -- route to the first one
+    local c, a = T.calls(SET, SIG), T.calls(ADD)
+    local low, circle = c[#c], a[#a]
+    T.equal(circle[4], 0x43160000) -- 150 as the tool writes it
+    follow()
+    tap("RIGHT")
+    c = T.calls(SET, SIG)
+    local high = c[#c]
+    local off = math.sqrt((high[1] - low[1]) ^ 2 + (high[2] - low[2]) ^ 2)
+    T.equal(off >= 29 and off <= 121, true) -- in the circle, not in the middle
+    follow()
+    tap("RIGHT") -- hidden again: the same circle as before
+    c = T.calls(SET, SIG)
+    T.equal(math.abs(c[#c][1] - low[1]) < 0.1 and math.abs(c[#c][2] - low[2]) < 0.1, true)
+    follow()
+    -- at the edge of the circle: arrived, and the circle stays
+    local gone = T.log_count("look: off the map")
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", low[1] + 140, low[2], 0)
+    T.wait(1500)
+    T.fake("MAP::IS_WAYPOINT_ACTIVE", "b", false)
+    T.equal(T.log_count("look: off the map"), gone)
+    tap("SPACE") -- found: the circle goes
+    T.equal(T.log_count("look: off the map"), gone + 1)
+end)
+
+T.test("each hint level has its own circle", function()
+    tap("BACKSPACE")
+    for _ = 1, 3 do
+        tap("Q")
+    end
+    tap("DOWN")
+    tap("DOWN")
+    for _, v in ipairs({ { 100, 0x42C80000 }, { 50, 0x42480000 } }) do
+        tap("RIGHT")
+        T.logged("settings: hint " .. v[1])
+        for _ = 1, 3 do
+            tap("E")
+        end
+        for _ = 1, 7 do
+            tap("DOWN")
+        end
+        tap("F") -- nearest flamingo
+        local a = T.calls("MAP::BLIP_ADD_FOR_RADIUS")
+        T.equal(a[#a][4], v[2])
+        follow()
+        tap("SPACE") -- clear
+        T.fake("MAP::IS_WAYPOINT_ACTIVE", "b", false)
+        for _ = 1, 3 do
+            tap("Q")
+        end
+        tap("DOWN")
+        tap("DOWN")
+    end
+    local before = T.log_count("look: 1 of 1")
+    tap("RIGHT") -- high: no circle
+    T.logged("settings: hint 0")
+    for _ = 1, 3 do
+        tap("E")
+    end
+    for _ = 1, 7 do
+        tap("DOWN")
+    end
+    tap("F")
+    T.equal(T.log_count("look: 1 of 1"), before)
+end)

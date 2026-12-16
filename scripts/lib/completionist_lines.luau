@@ -69,7 +69,7 @@ return {
         { name = "Drug Labs", cat = "drug", hint = "Gang trap houses, stashes and weed grows." },
         { name = "No Flusher Tags", cat = "tag", hint = "Scan 10 with WAiNK to find a free Thrax." },
         { name = "1010 Murals", cat = "mural", hint = "Photograph all 5 for the Cheetah." },
-        { name = "Gym Memberships", of = 8, stat = { "gymmembershipowned" }, cat = "gym", hint = "Bought at the gyms." },
+        { name = "Gym Memberships", of = 8, stat = { "gymmembershipowned" }, cat = "gym", hint = "New ones tick themselves. Tick the ones you had before." },
     } },
     { name = "More", lines = {
         { name = "Secrets & Easter Eggs", cat = "egg", hint = "None of this page counts for 100%. Tick it yourself." },
