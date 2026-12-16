@@ -25,7 +25,8 @@ jobs:
         run: |
           curl -fsSL --retry 3 -o vise.zip https://github.com/letilav0/VISE/releases/download/v0.6.0/VISE-Developer-SDK-0.6.0-windows-x64.zip
           echo "7ece31d5791ce8e9f3e96a7349664ed2c00cbfe01741afbfb09cf6820911b494  vise.zip" | sha256sum -c
-          unzip -q vise.zip -d vise && mv vise/VISE-Offline-* vise/sdk
+          python -m zipfile -e vise.zip vise
+          mv vise/VISE-Offline-* vise/sdk
       - name: Test
         run: vise/sdk/bin/vise-mod-test.exe scripts --tests tests --lib vise/sdk/scripts/lib --natives vise/sdk/profiles/natives.1.0.2.1.json --seconds 600
       - name: Build the zip
