@@ -94,9 +94,9 @@ echo "ok   big: 5000 ticks survive"
 run again; want again "the first loader left"; want again "textures 1"; want again "the mod is in"; echo "ok   again"
 python3 - <<'P'
 import struct
-at = [struct.unpack_from("<7I", open(f"build/ps5/{n}.bin", "rb").read())[6] for n in ("mod", "other")]
+at = [struct.unpack_from("<8I", open(f"build/ps5/{n}.bin", "rb").read())[7] for n in ("mod", "other")]
 assert at[0] != at[1], "the other version is not different"
-starts = [struct.unpack_from("<7I", open(f"build/ps5/{n}.bin", "rb").read())[4] for n in ("mod", "other")]
+starts = [struct.unpack_from("<8I", open(f"build/ps5/{n}.bin", "rb").read())[4] for n in ("mod", "other")]
 assert starts[0] != starts[1], "the other version starts at the same place"
 P
 python3 tour.py 850 open +60 > "$b/late.txt" # the menu opens in the second one
@@ -122,6 +122,17 @@ run retry; want retry "no memory left for it"; want retry "is ready"; want retry
 run full; want full "left for the letter sheet"; want full "it failed"; want full "the game's own code"; echo "ok   full"
 run version; want version "not supported"; want version "writes 0, the game's own code"; echo "ok   version"
 run menu; want menu "another menu"; want menu "writes 0,"; echo "ok   menu"
+# LeonidaLoader next to it, loaded before or after ours, also when ours is replaced or cannot start.
+for m in first after first-update after-update; do
+    at=400; [ $m = first ] || [ $m = after ] || at=850
+    run $m "" "$b/$([ $at = 400 ] && echo open || echo late).txt"
+    want $m "LEONIDA IS IN"; want $m "LEONIDA STILL RUNS"; want $m "is ready"; want $m "the mod is in"; no $m "BLOCKED"
+    [ $m = after ] || want $m "sharing the game"
+    [ "$(awk 'END {print $1}' "$b/whole-$m.txt")" -gt $at ] || bad "$m: the menu did not open"
+    [ $at = 400 ] || { want $m "the first loader left"; [ "$(grep -c "is ready" "$b/log.txt")" = 2 ] || bad "$m: the second one is not ready"; }
+done
+run first-full; want first-full "it failed"; want first-full "LEONIDA STILL RUNS"
+echo "ok   leonida: both run, whichever came first"
 run dead; want dead "the mod is in"; no dead "is ready"; echo "ok   dead"
 if grep -aF -e "$HOME" -e "$USER" ../completionist-ps5.elf build/ps5/mod.bin > /dev/null; then echo "FAIL: names this PC"; exit 1; fi
 echo "ok   private"

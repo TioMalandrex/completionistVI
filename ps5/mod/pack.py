@@ -1,5 +1,5 @@
 """Turns the linked mod into what the loader places in the game: usage: pack.py <mod.so> <out.bin>
-File: u32 size in memory, u32 bytes, u32 relocations, u32 imports, u32 at of mod_entry, real_lock, shared, then the bytes,
+File: u32 size in memory, u32 bytes, u32 relocations, u32 imports, u32 at of mod_entry, next_lock, back, shared, then the bytes,
 the relocations (u32 at, u32 value), and the imports (u32 at, then the name padded to 28 bytes)."""
 import struct, sys
 
@@ -64,7 +64,7 @@ size = (len(mem) + 0x3FFF) & ~0x3FFF
 if size > 0x40000:
     sys.exit(f"too big: {size} bytes")
 used = len(mem.rstrip(b"\0"))
-out = struct.pack("<7I", size, used, len(relocs), len(imports), names["mod_entry"], names["real_lock"], names["shared"]) + mem[:used]
+out = struct.pack("<8I", size, used, len(relocs), len(imports), names["mod_entry"], names["next_lock"], names["back"], names["shared"]) + mem[:used]
 out += b"".join(struct.pack("<II", *r) for r in relocs) + b"".join(struct.pack("<I28s", a, n.encode()) for a, n in imports)
 open(sys.argv[2], "wb").write(out)
 print(f"{size} bytes in the game, {used} to send, {len(relocs)} relocations, {inits} constructors, imports: {' '.join(sorted({n for _, n in imports}))}")

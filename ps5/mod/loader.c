@@ -213,25 +213,53 @@ static uint64_t reserve(uint32_t n) {
     return 0;
 }
 
-// Every game function begins by calling LOCK. Returns where the call is that goes to `want`, or at most `room` bytes after it.
+// Every game function begins by calling LOCK. Returns where the call (or our jump) is that goes to `want`, or at most `room` bytes after it.
 static uint64_t call_into(uint64_t fn, uint64_t want, uint32_t room, int window) {
     uint8_t b[0x80];
     if (!get(fn, b, window)) return 0;
     for (int i = 0; i + 5 <= window; i++) {
         int32_t rel;
         memcpy(&rel, b + i + 1, 4);
-        if (b[i] == 0xe8 && fn + i + 5 + (int64_t)rel - want <= room) return fn + i;
+        if ((b[i] == 0xe8 || (b[i] == 0xe9 && room)) && fn + i + 5 + (int64_t)rel - want <= room) return fn + i;
     }
     return 0;
 }
 static uint64_t lock_call(uint64_t fn, uint64_t want, int window) { return call_into(fn, want, 0, window); }
-static bool point(uint64_t site, uint64_t to) { // turns the call at `site` towards `to`
+static uint64_t goes_to(uint64_t at, uint8_t *how) { // where the call (0xe8) or jump (0xe9) at `at` leads; 0: neither
+    uint8_t b[5];
+    int32_t rel;
+    if (!get(at, b, 5) || (b[0] != 0xe8 && b[0] != 0xe9)) return 0;
+    memcpy(&rel, b + 1, 4);
+    if (how) *how = b[0];
+    return at + 5 + (int64_t)rel;
+}
+// Puts a call or a jump to `to` at `site`. The game may run it at any time, so it changes in one aligned write of 8 bytes.
+static bool point(uint64_t site, uint8_t how, uint64_t to) {
     int64_t far = (int64_t)to - (int64_t)(site + 5);
-    int32_t rel = (int32_t)far, now = 0;
-    if (far != rel) return false;
+    int32_t rel = (int32_t)far;
+    uint64_t at = site & ~7ull;
+    uint8_t b[8], now[8];
+    if (far != rel || site - at > 3 || !get(at, b, 8)) return false;
+    b[site - at] = how;
+    memcpy(b + (site - at) + 1, &rel, 4);
     for (int i = 0; i < 5; i++)
-        if (set(site + 1, &rel, 4) && get(site + 1, &now, 4) && now == rel) return true;
+        if (set(at, b, 8) && get(at, now, 8) && !memcmp(b, now, 8)) return true;
     return false;
+}
+// LeonidaLoader's piece of code: push rdi; call [its menu]; pop rdi; jmp LOCK. Whoever calls it gets the lock, as from LOCK.
+static bool leonida(uint64_t at) {
+    static const uint8_t code[9] = {0x57, 0xff, 0x15, 0x39, 0, 0, 0, 0x5f, 0xe9};
+    uint8_t b[9];
+    return in_map(at, 0x48) && get(at, b, 9) && !memcmp(b, code, 9) && goes_to(at + 8, 0) == LOCK;
+}
+// Takes the mod at `image` out, if the game still goes to it, and leaves what was there without it: the game's own call,
+// or the one to a menu that shares it.
+static bool take_out(uint64_t site, uint64_t image) {
+    uint8_t how = 0;
+    uint64_t to = goes_to(site, &how), next = LOCK;
+    if (to - image >= IMAGE_ROOM) return true;
+    if (how == 0xe9 && !(next = goes_to(to, 0))) return false;
+    return point(site, 0xe8, next);
 }
 
 static uint32_t word(uint64_t at) { uint32_t v = 0; get(at, &v, 4); return v; }
@@ -320,24 +348,27 @@ int main(void) {
     struct place p = {0};
     FILE *f = fopen(DIR "/running", "rb");
     if (f) { if (fread(&p, sizeof p, 1, f) != 1) p.magic = 0; fclose(f); }
-    uint64_t arena = 0, atlas = 0, magic = 0, site = lock_call(PLAYER_PED_ID, LOCK, 0x40);
-    bool ours = (p.magic == 3 || p.magic == 4) && p.pid == (uint32_t)pid && get(FIELD(magic), &magic, 8) && magic == SHARED_MAGIC;
-    struct { uint32_t size, used, relocs, imports, entry, real_lock, shared; } h; // see pack.py
+    uint64_t arena = 0, atlas = 0, magic = 0, next = LOCK, site = lock_call(PLAYER_PED_ID, LOCK, 0x40);
+    bool ours = p.magic >= 3 && p.magic <= 5 && p.pid == (uint32_t)pid && get(FIELD(magic), &magic, 8) && magic == SHARED_MAGIC;
+    struct { uint32_t size, used, relocs, imports, entry, next_lock, back, shared; } h; // see pack.py
     memcpy(&h, mod_bin, sizeof h);
     if (h.size > IMAGE_ROOM) return stop("the mod is too big.");
     uint64_t entry = ours ? p.image + h.entry : 0;
-    if (ours && !site) {
-        if (!(site = call_into(PLAYER_PED_ID, p.image, IMAGE_ROOM - 1, 0x40))) // another version starts somewhere else
-             return stop("another menu is using the game. Restart the game.");
+    bool runs = ours && !site && (site = call_into(PLAYER_PED_ID, p.image, IMAGE_ROOM - 1, 0x40)); // versions start at different places
+    if (runs) {
         say("stopping the one that runs");
         set(FIELD(stop), &one, 4);
         for (int i = 0; i < 50 && word(FIELD(state)) == STATE_RUNNING; i++) usleep(100000);
         // The mod still brings the old loader the last ticks. Versions with 3 do not say when they are done.
         for (int i = 0; i < 80 && (p.magic == 3 ? i < 50 : !word(FIELD(left))); i++) usleep(100000);
-        if (!point(site, LOCK)) return stop("could not take the old one out. Restart the game.");
+        if (!take_out(site, p.image)) return stop("could not take the old one out. Restart the game.");
+        next = goes_to(site, 0);
         sleep(1);
     }
+    for (uint64_t at = PLAYER_PED_ID, to; !site && at < PLAYER_PED_ID + 0x3b; at++)
+        if ((to = goes_to(at, 0)) && leonida(to)) { site = at; next = to; }
     if (!site) return stop("another menu is using the game. Restart the game and load only this.");
+    if (next != LOCK) say("LeonidaLoader is there too: sharing the game with it");
     say("the game: %d, the version is right", pid);
 
     if (!ours) {
@@ -366,8 +397,10 @@ int main(void) {
         if (!v) { say("missing: %s", (const char *)r + 4); return stop("this system software is missing a function."); }
         memcpy(m + at, &v, 8);
     }
-    uint64_t lock = LOCK;
-    memcpy(m + h.real_lock, &lock, 8);
+    int32_t rel = (int32_t)(next - (p.image + h.next_lock + 4));
+    uint64_t back = site + 5;
+    memcpy(m + h.next_lock, &rel, 4);
+    memcpy(m + h.back, &back, 8);
     struct shared *sh = (void *)(m + h.shared);
     if (sh->magic != SHARED_MAGIC) return stop("the mod is damaged.");
     sh->base = GAME;
@@ -383,7 +416,7 @@ int main(void) {
         sh->arena = arena;
         sh->atlas = atlas;
     }
-    p.magic = 4;
+    p.magic = 5;
     p.shared = p.image + h.shared;
 
     uint8_t *check = malloc(h.size);
@@ -391,7 +424,7 @@ int main(void) {
     free(check); free(m);
     if ((f = fopen(DIR "/running", "wb"))) { fwrite(&p, sizeof p, 1, f); fclose(f); }
     say("in place at 0x%llx", (unsigned long long)p.image);
-    if (!point(site, entry)) { point(site, LOCK); return stop("could not start it."); }
+    if (!point(site, 0xe9, entry)) { take_out(site, p.image); return stop("could not start it."); }
 
     uint32_t log_at = 0, save_at = 0, state = STATE_NEW;
     for (int i = 0;; i++) {
@@ -401,13 +434,13 @@ int main(void) {
         if (now != state) {
             state = now;
             if (state == STATE_ROOM) {
-                if (!fill(p.shared)) { point(site, LOCK); return stop("could not write to the game."); }
+                if (!fill(p.shared)) { take_out(site, p.image); return stop("could not write to the game."); }
             } else if (state == STATE_RUNNING) {
                 say("running: loaded in %u ms", word(FIELD(load_us)) / 1000);
                 notify("Completionist is ready: R3 + Down.");
             } else if (state == STATE_FAILED) {
                 keep(p.shared, &log_at, &save_at); // why
-                point(site, LOCK);
+                take_out(site, p.image);
                 return stop("it failed. See /data/completionist/log.txt");
             } else if (state == STATE_UNLOADED) {
                 keep(p.shared, &log_at, &save_at);

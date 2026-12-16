@@ -47,7 +47,7 @@ You need:
 
 - A jailbroken PS5 that can load `.elf` files, with ps5debug running. Tested on system software 13.60.
 - GTA VI (PPSA38500) version 01.002.001. Other versions are refused, and nothing is changed.
-- No other mod menu in the game.
+- No other mod menu in the game, except LeonidaLoader: see below.
 
 Start:
 
@@ -57,6 +57,8 @@ Start:
 4. Wait for "Completionist is ready", then hold **R3** and press **D-pad down**.
 
 Do this again each time you start the game. **Update:** send the new version while the game runs and is not paused. Your ticks and settings stay on the PS5, in `/data/completionist`.
+
+**With LeonidaLoader:** both can run together. Load LeonidaLoader first, then this. Tested with v0.7; v0.5b and v0.6 share the game in the same way but have not been tested. Open one menu at a time, and do not give a Leonida hotkey R3 + Down.
 
 It is new and has been tested on one console, so save before you load it. If it says that ps5debug stopped answering, restart the PS5.
 

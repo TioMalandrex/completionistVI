@@ -115,12 +115,15 @@ bool draw_piece(const struct piece *p) {
     return true;
 }
 
-// The loader turns the `call lock` at the start of PLAYER_PED_ID into a call to this.
-// Take the lock as the game wanted, then do our work while holding it.
-extern "C" __attribute__((visibility("default"))) uint64_t real_lock;
-uint64_t real_lock;
-__asm__(".section .text.entry,\"ax\"\n.globl mod_entry\n.protected mod_entry\nmod_entry:\n"
-        "push %rbp; mov %rsp, %rbp; and $-16, %rsp; call *real_lock(%rip); vzeroupper; call mod_tick; vzeroupper; mov %rbp, %rsp; pop %rbp; ret\n"
+// The loader turns the `call lock` at the start of PLAYER_PED_ID into a jump to this.
+// Take the lock as the game wanted, then do our work while holding it, then go on behind that call.
+// It starts with the same call because other menus (LeonidaLoader) then see how to share it: they turn this call towards
+// themselves, or the loader turns it towards them if they came first. Aligned, so that the call changes in one write.
+extern "C" __attribute__((visibility("default"))) uint64_t back;
+uint64_t back;
+__asm__(".section .text.entry,\"ax\"\n.balign 16\n.globl mod_entry, next_lock\n.protected mod_entry, next_lock\nmod_entry:\n"
+        ".byte 0xe8\nnext_lock: .long 0\n"
+        "push %rbp; mov %rsp, %rbp; and $-16, %rsp; vzeroupper; call mod_tick; vzeroupper; mov %rbp, %rsp; pop %rbp; jmp *back(%rip)\n"
         // Our own, so that jumping back works on our own stack too.
         ".text\n.globl setjmp\n.hidden setjmp\nsetjmp:\n"
         "mov (%rsp), %rdx; mov %rbx, (%rdi); mov %rbp, 8(%rdi); mov %r12, 16(%rdi); mov %r13, 24(%rdi); mov %r14, 32(%rdi); mov %r15, 40(%rdi)\n"

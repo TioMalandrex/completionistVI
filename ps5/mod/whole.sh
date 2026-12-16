@@ -15,8 +15,8 @@ export NATIVES=$here/natives.txt
 export IMPORTS=$(python3 - <<'P'
 import struct
 d = open("build/ps5/mod.bin", "rb").read()
-h = struct.unpack_from("<7I", d)
-at = 28 + h[1] + 8 * h[2]
+h = struct.unpack_from("<8I", d)
+at = 32 + h[1] + 8 * h[2]
 print(" ".join(sorted({d[at + 32*i + 4:at + 32*i + 32].rstrip(b"\0").decode() for i in range(h[3])})))
 P
 )

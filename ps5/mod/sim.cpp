@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // A stand-in for the game, to run the PS5 mod on a PC. usage: sim <script of buttons> <out file>
 // Built with -DWHOLE it plays the whole console instead: code at the game's real addresses and a ps5debug, so that the
-// real loader can put the real PS5 image into it. usage: whole <script of buttons> <out file> <loader> [version|menu|dead|again|update|slow|retry|left|nomem|full]
+// real loader can put the real PS5 image into it. usage: whole <script of buttons> <out file> <loader> [version|menu|dead|first|after|first-update|after-update|first-full|again|update|slow|retry|left|nomem|full]
 // The script: lines "<frame> <control name>" = that control is held during that frame. Every drawn piece goes to the out file.
 #include "mod.h"
 #include <math.h>
@@ -215,6 +215,25 @@ static void *serve(void *) {
     if (bind(l, (sockaddr *)&a, sizeof a) || listen(l, 4)) { perror("bind"); _exit(7); }
     for (;;) std::thread(serve_one, accept(l, 0, 0)).detach();
 }
+// LeonidaLoader as v0.5b does it: a small piece of code that calls its menu and then goes on to the lock. It takes the game's
+// own call, or the call at the start of a piece of code that the game jumps to. Anything else is "blocked".
+static std::atomic<int> leonida_ticks;
+__attribute__((force_align_arg_pointer)) static void leonida_menu() {
+    if (((uint64_t)__builtin_frame_address(0) & 15)) { puts("BAD STACK"); _exit(5); }
+    leonida_ticks++;
+}
+static void leonida() {
+    uint64_t site = GAME + 0x06c7c1d1; int32_t rel;
+    auto to = [&](uint64_t at) { memcpy(&rel, (void *)(at + 1), 4); return at + 5 + (int64_t)rel; };
+    if (*(uint8_t *)site == 0xe9 && *(uint8_t *)to(site) == 0xe8) { site = to(site); puts("LEONIDA CHAINS"); }
+    if (*(uint8_t *)site != 0xe8 || to(site) != GAME + 0x1050) { puts("LEONIDA IS BLOCKED"); return; }
+    uint8_t *t = (uint8_t *)mmap(0, 0x4000, 7, MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT, -1, 0);
+    const uint8_t code[9] = {0x57, 0xff, 0x15, 0x39, 0, 0, 0, 0x5f, 0xe9};
+    memcpy(t, code, 9); rel = (int32_t)(GAME + 0x1050 - (uint64_t)(t + 13)); memcpy(t + 9, &rel, 4);
+    void *f = (void *)leonida_menu; memcpy(t + 0x40, &f, 8);
+    rel = (int32_t)((uint64_t)t - (site + 5)); enter(); memcpy((void *)(site + 1), &rel, 4); leave();
+    puts("LEONIDA IS IN"); fflush(stdout);
+}
 static void *script(void *) {
     char small[1]; (void)small;
     while (!over) {
@@ -231,7 +250,7 @@ static uint64_t texture; static int textures;
 static void *take_memory(void *, uint64_t n, uint64_t align) {
     printf("GAME GIVES %llu KB\n", (unsigned long long)n >> 10);
     static int asked; // retry: no the first time, then yes
-    if (!strcmp(mode, "nomem") || (!strcmp(mode, "retry") && !asked++) || (!strcmp(mode, "full") && n == 0x400000)) return nullptr;
+    if (!strcmp(mode, "nomem") || (!strcmp(mode, "retry") && !asked++) || (strstr(mode, "full") && n == 0x400000)) return nullptr;
     void *p = aligned_alloc(align, n); memset(p, 0xcd, n); pthread_mutex_lock(&given_lock); given[p] = n; pthread_mutex_unlock(&given_lock); return p;
 }
 static void give_memory(void *, void *p) {
@@ -244,7 +263,7 @@ static char *new_texture(uint64_t name, const uint16_t *d, uint32_t heap, uint64
     if (name || heap || zero || old || bind != 8 || clear[0] || d[2] != 1 || b[6] != 1 || (b[7] != 0x1c && !grey) || b[8] != 0xff || b[9] || b[10] != 1 || px[1] != n || px[2] || px[3] || px[4]) { puts("BAD TEXTURE"); _exit(5); }
     FILE *f = fopen("texture.bin", "wb"); fwrite((void *)px[0], 1, n, f); fclose(f);
     printf("GAME MAKES A TEXTURE %ux%u %s\n", d[0], d[1], grey ? "grey" : "colour");
-    if (!strcmp(mode, "full")) { puts("BAD: the game would stop here"); _exit(5); }
+    if (strstr(mode, "full")) { puts("BAD: the game would stop here"); _exit(5); }
     char *t = (char *)calloc(1, 0x100); uint32_t *chip = (uint32_t *)(t + 0xa0);
     *(char **)(t + 0x28) = t + 0x60; *(uint32_t **)(t + 0x78) = chip;
     uint32_t w = d[0] - 1, h = d[1] - 1;
@@ -317,6 +336,7 @@ int main(int argc, char **argv) {
     for (const char *s : {"sceUserServiceGetInitialUser", "scePadGetHandle", "scePadReadState"})
         if (!getenv("NOPAD")) fprintf(t, "%s %p\n", s, dlsym(RTLD_DEFAULT, s));
     fclose(t);
+    if (!strncmp(mode, "first", 5)) leonida(); // before our loader
     pthread_t a, b, c;
     pthread_create(&a, 0, serve, 0); pthread_create(&b, 0, script, 0); pthread_create(&c, 0, script, 0);
     usleep(200000);
@@ -326,15 +346,17 @@ int main(int argc, char **argv) {
     for (frame = 1; frame <= last;) {
         usleep(16000);
         enter(); next_frame(); leave();
-        if (frame == last / 2 && (!strcmp(mode, "again") || !strcmp(mode, "retry") || !strcmp(mode, "update") || !strcmp(mode, "slow"))) {
+        if (frame == last / 3 && !strncmp(mode, "after", 5)) leonida(); // once ours runs
+        if (frame == last / 2 && (!strcmp(mode, "again") || !strcmp(mode, "first-update") || !strcmp(mode, "after-update") || !strcmp(mode, "retry") || !strcmp(mode, "update") || !strcmp(mode, "slow"))) {
             if (!strcmp(mode, "slow")) kill(first, SIGSTOP); // it notices late that another one took over
             second = run(strcmp(mode, "update") ? argv[3] : "./host_other");
         }
         if (!strcmp(mode, "slow") && second && frame == last / 2 + atoi(getenv("LATE"))) { puts("THE FIRST LOADER WAKES UP"); fflush(stdout); kill(first, SIGCONT); }
-        if ((!strcmp(mode, "version") || !strcmp(mode, "menu") || !strcmp(mode, "full") || !strcmp(mode, "nomem")) && waitpid(first, &how, WNOHANG) == first) break;
+        if ((!strcmp(mode, "version") || !strcmp(mode, "menu") || !strcmp(mode, "full") || !strcmp(mode, "first-full") || !strcmp(mode, "nomem")) && waitpid(first, &how, WNOHANG) == first) break;
     }
     sleep(1);
     bool hooked = *(int32_t *)(GAME + 0x06c7c1d0 + 2) != 0x1050 - (0x06c7c1d0 + 6);
+    if (leonida_ticks) { int n = leonida_ticks; usleep(500000); printf("LEONIDA %s\n", leonida_ticks > n ? "STILL RUNS" : "STOPPED"); }
     if (second) { int w = waitpid(first, &how, WNOHANG); printf("the first loader %s\n", w == first ? "left" : "IS STILL THERE"); }
     over = true;
     printf("END writes %d, %s, frames %u, textures %d\n", writes.load(), hooked ? "the mod is in" : "the game's own code", frame, textures);
