@@ -4,3 +4,5 @@ dist/
 __pycache__/
 tools/make_probe.py
 tools/flatten_collectibles.py
+ps5/build/
+ps5/*.elf

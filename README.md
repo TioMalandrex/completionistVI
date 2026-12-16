@@ -2,11 +2,13 @@
 
 A menu for GTA VI on PC that shows what is left for 100% and takes you there. It reads your progress live from the game.
 
+<!-- pictures -->
 [![Preview of the showcase video](docs/showcase.webp)](docs/showcase.mp4)
 
 | What next | Animal areas | Tours |
 |---|---|---|
 | ![What Next page](docs/what-next.png) | ![Animals list](docs/animals.png) | ![Tour on the game map](docs/tour-map.png) |
+<!-- /pictures -->
 
 ## What it does
 
@@ -49,6 +51,8 @@ Open the menu with **F3**, or hold **R3** and press **D-pad down**. You can chan
 ## For developers
 
 `scripts/` is the mod, `tests/` runs with VISE's `vise-mod-test`. The scripts in `tools/` made the lists. They need data extracted from your own copy of the game, which is not included.
+
+Every push to `main` is tested and built by GitHub: the PC zip and the PS5 `.elf` are on the run's page under Actions. A tag like `v1.0.0` also makes a draft release with both. The PS5 part is in [ps5](ps5).
 
 ## Credits and licence
 

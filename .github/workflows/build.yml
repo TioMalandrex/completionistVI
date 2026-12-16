@@ -1,0 +1,71 @@
+# Every push to main: tests, then the PC zip and the PS5 elf (download them from the run's page).
+# A tag like v1.0.0 also makes a draft release with both. Nothing is published until you press Publish.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.run_number) }}
+
+jobs:
+  pc:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get VISE's offline tester
+        run: |
+          curl -fsSL --retry 3 -o vise.zip https://github.com/letilav0/VISE/releases/download/v0.6.0/VISE-Developer-SDK-0.6.0-windows-x64.zip
+          echo "7ece31d5791ce8e9f3e96a7349664ed2c00cbfe01741afbfb09cf6820911b494  vise.zip" | sha256sum -c
+          unzip -q vise.zip -d vise && mv vise/VISE-Offline-* vise/sdk
+      - name: Test
+        run: vise/sdk/bin/vise-mod-test.exe scripts --tests tests --lib vise/sdk/scripts/lib --natives vise/sdk/profiles/natives.1.0.2.1.json --seconds 600
+      - name: Build the zip
+        run: python tools/package.py "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with: { name: pc, path: dist/*.zip, if-no-files-found: error }
+
+  ps5:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - id: tools
+        uses: actions/cache@v6
+        with: { path: ~/ps5dev, key: ps5-llvm-23.1.8-sdk-0.50 }
+      - name: Get the compiler and the PS5 SDK
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: bash ps5/get_tools.sh
+      - name: Build
+        run: |
+          bash ps5/build.sh
+          mkdir -p dist && cp ps5/completionist-ps5-test.elf "dist/Completionist-PS5-$VERSION.elf"
+      - name: Test against the fake game
+        run: bash ps5/test.sh
+      - uses: actions/upload-artifact@v7
+        with: { name: ps5, path: dist/*.elf, if-no-files-found: error }
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [pc, ps5]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: dist, merge-multiple: true }
+      - name: Make a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" dist/* --draft --verify-tag --title "Completionist $TAG" --generate-notes
