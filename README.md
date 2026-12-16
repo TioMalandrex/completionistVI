@@ -2,6 +2,10 @@
 
 A menu for GTA VI on PC that shows what is left for 100% and takes you there. It reads your progress live from the game.
 
+[![Preview of the showcase video](docs/showcase.webp)](docs/showcase.mp4)
+
+**[Watch the full video](docs/showcase.mp4)** (86 seconds, no sound)
+
 | What next | Animal areas | Tours |
 |---|---|---|
 | ![What Next page](docs/what-next.png) | ![Animals list](docs/animals.png) | ![Tour on the game map](docs/tour-map.png) |
