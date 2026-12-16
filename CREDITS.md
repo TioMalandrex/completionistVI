@@ -1,0 +1,12 @@
+# Credits
+
+- Positions of the under-the-bridge flights, knife flights, meditation extras, race, drone, pool, golf, range, gym, arcade, playlist, book and watch spots, plus the card names and 138 card spots and four meteorites:
+  [GTAVIMap](https://jeanropke.github.io/GTAVIMap/) by jeanropke, partly through [Map Blips](https://github.com/C1yHAX/map-blibs) by C1yHAX (MIT License, Copyright (c) 2026 C1yHAX).
+- Standout vehicle places, Wyman's cars, Kirk's effigies, Kenton's dive sites: GTAVIMap. Names of vehicles, weapons and their versions: the game's own.
+- Secrets, safes and their codes, SCOOP containers, garages, and where each animal and fish lives: GTAVIMap and Map Blips as above. The hint texts are our own.
+- Some of those positions trace back to [gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes) by shyncf-source.
+- Stunt jump challenge texts: the game's own, as listed by GTAVIMap.
+- Runs on VISE and its UI kit.
+
+Everything else was read from the game's own map data. No game files are included.
+Grand Theft Auto is a trademark of Take-Two Interactive. This is an unofficial fan project.

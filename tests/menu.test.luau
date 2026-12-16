@@ -1,0 +1,200 @@
+local T = require("vise_test")
+
+local SET, SIG = "HUD::_SET_NEW_WAYPOINT_AT_COORD", "f32,f32,f32,i32"
+
+local function tap(k)
+    T.press(k)
+    T.wait(250)
+end
+
+-- what the game would answer once the destination is set
+local function follow()
+    local c = T.calls(SET, SIG)
+    local last = c[#c]
+    T.fake("MAP::IS_WAYPOINT_ACTIVE", "b", true)
+    T.fake("MAP::_GET_WAYPOINT_COORDS", "v3", last[1], last[2], last[3])
+end
+
+T.test("loads every spot", function()
+    T.fake("PLAYER::PLAYER_PED_ID", "h", 1)
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", 0, 0, 0)
+    T.logged("4060 spots in 50 categories")
+end)
+
+T.test("nearest spot of a line becomes the destination", function()
+    T.wait(300)
+    tap("F3")
+    tap("E") -- past What Next
+    tap("DOWN")
+    tap("DOWN") -- gang operations
+    tap("F")
+    T.equal(#T.calls(SET, SIG), 1)
+    follow()
+end)
+
+T.test("clear removes our destination", function()
+    tap("SPACE")
+    T.equal(#T.calls("MAP::SET_WAYPOINT_OFF"), 1)
+end)
+
+T.test("a spot marked found is no longer the destination", function()
+    tap("RETURN")
+    tap("DOWN")
+    tap("RETURN")
+    T.equal(#T.calls(SET, SIG), 2)
+    follow()
+    tap("SPACE")
+    T.equal(#T.calls("MAP::SET_WAYPOINT_OFF"), 2)
+end)
+
+T.test("a destination set by the player is left alone", function()
+    tap("RETURN")
+    T.fake("MAP::_GET_WAYPOINT_COORDS", "v3", 5000, 5000, 0)
+    T.wait(3500)
+    T.equal(#T.calls("MAP::SET_WAYPOINT_OFF"), 2)
+    tap("BACK")
+    tap("BACK")
+end)
+
+T.test("the pad shortcut opens the menu", function()
+    T.pad_hold("R3")
+    T.wait(100)
+    T.pad_press("DPAD_DOWN")
+    T.wait(250)
+    T.pad_release("R3")
+    T.pad_press("Y")
+    T.wait(250)
+    T.equal(#T.calls(SET, SIG), 4)
+end)
+
+T.test("arriving clears the destination", function()
+    follow()
+    local c = T.calls(SET, SIG)
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", c[4][1], c[4][2], c[4][3])
+    T.wait(1200)
+    T.equal(#T.calls("MAP::SET_WAYPOINT_OFF"), 3)
+end)
+
+T.test("the game's counts and found items are used", function()
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -6451, 2828, 6) -- beside a flamingo
+    T.fake("COLLECTABLE::_COLLECTABLE_CATEGORY_GET_COUNT", "i32", 125)
+    T.fake("COLLECTABLE::_COLLECTABLE_CATEGORY_GET_NUM_FOUND", "i32", 5)
+    T.wait(14000)
+    T.equal(T.log_count("ticked"), 0)
+    T.fake("COLLECTABLE::_COLLECTABLE_CATEGORY_GET_NUM_FOUND", "i32", 6)
+    T.fake("COLLECTABLE::_COLLECTABLE_GET_NUM_FOUND", "i32", 1)
+    T.wait(14000)
+    T.logged("f--6451-2828 ticked")
+end)
+
+T.test("a counted spot leads on to the next one", function()
+    tap("E") -- Exploration, the menu is still open
+    for _ = 1, 7 do
+        tap("DOWN")
+    end
+    local before = #T.calls(SET, SIG)
+    tap("F") -- nearest flamingo
+    local c = T.calls(SET, SIG)
+    T.equal(#c, before + 1)
+    follow()
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", c[#c][1], c[#c][2], c[#c][3])
+    T.wait(1200) -- there: the destination goes away
+    T.fake("MAP::IS_WAYPOINT_ACTIVE", "b", false)
+    T.fake("COLLECTABLE::_COLLECTABLE_CATEGORY_GET_NUM_FOUND", "i32", 7)
+    T.wait(20000)
+    local now = T.calls(SET, SIG)
+    T.equal(#now, before + 2)
+    T.equal(now[#now][1] ~= c[#c][1], true)
+end)
+
+T.test("labs the game knows as done are ticked", function()
+    T.fake("STREAMING::IS_IPL_ACTIVE_HASH", "b", true)
+    T.wait(20000)
+    T.equal(#T.calls("STREAMING::IS_IPL_ACTIVE_HASH") >= 20, true)
+end)
+
+T.test("an animal's areas go on the map and off again", function()
+    local ADD = "MAP::BLIP_ADD_FOR_RADIUS"
+    T.fake(ADD, "i32", 77)
+    T.fake("MAP::GET_BLIP_COORDS", "v3", 5, 5, 0)
+    tap("E")
+    tap("E") -- Discovery
+    tap("DOWN")
+    tap("DOWN") -- animals
+    tap("RETURN")
+    tap("RETURN")
+    local n = #T.calls(ADD)
+    T.equal(n > 0 and n <= 24, true)
+    T.wait(6000)
+    T.equal(#T.calls(ADD), n) -- still there: not drawn twice
+    tap("RETURN")
+    T.equal(#T.calls("MAP::REMOVE_BLIP") >= n, true)
+end)
+
+T.test("animals the game knows as studied are ticked", function()
+    local ADD = "MAP::BLIP_ADD_FOR_RADIUS"
+    T.fake(ADD, "i32", 77)
+    T.fake("PLAYER::_GET_HAS_PLAYER_DISCOVERED_CHARACTER_NAME_SP", "b", true)
+    T.wait(20000)
+    local before = #T.calls(ADD)
+    tap("BACKSPACE") -- the list was open from the test before: close it
+    tap("RETURN") -- and open it again
+    tap("RETURN") -- areas of the first one to find
+    T.equal(#T.calls(ADD), before) -- none left to find
+end)
+
+T.test("a tour leads from one spot to the next", function()
+    T.fake("MAP::BLIP_ADD_FOR_RADIUS", "i32", 0)
+    T.fake("MAP::IS_WAYPOINT_ACTIVE", "b", false)
+    tap("BACKSPACE") -- back to Discovery
+    tap("Q")
+    tap("Q") -- Exploration
+    for _ = 1, 7 do
+        tap("DOWN")
+    end
+    T.wait(3500)
+    tap("SPACE") -- flamingos
+    T.logged("tour of flamingo: 10 stops")
+    local c = T.calls(SET, SIG)
+    local first = c[#c]
+    follow()
+    T.wait(1200)
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", first[1], first[2], first[3])
+    T.wait(1200) -- reached
+    T.logged("destination cleared")
+    T.fake("MAP::IS_WAYPOINT_ACTIVE", "b", false)
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", first[1] + 100, first[2], first[3])
+    T.wait(1500) -- and left behind
+    c = T.calls(SET, SIG)
+    T.equal(c[#c][1] ~= first[1] or c[#c][2] ~= first[2], true)
+    tap("SPACE") -- ends it
+end)
+
+T.test("a spot close by is announced once", function()
+    T.equal(T.log_count("nearby: "), 0) -- not while the menu is open
+    tap("F3")
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -6451, 2828, 6) -- this flamingo is ticked: not that one
+    T.wait(60000)
+    local n = T.log_count("nearby: ")
+    T.equal(T.log_count("nearby: f--6451-2828"), 0)
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -4012, -3581, 2) -- an effigy
+    T.wait(40000)
+    T.logged("nearby: e-01")
+    T.equal(T.log_count("nearby: e-01"), 1)
+    T.equal(T.log_count("nearby: ") > n, true)
+end)
+
+T.test("the shortcut can be changed", function()
+    tap("F3") -- on Exploration
+    for _ = 1, 3 do
+        tap("Q") -- Story, What Next, Settings
+    end
+    tap("RETURN") -- F3 -> F4
+    tap("F4") -- closes
+    tap("F4") -- opens
+    tap("LEFT") -- F4 -> F3: only if it is open
+    tap("F3")
+    tap("F3")
+    tap("RIGHT")
+    T.logged("settings: key F4")
+end)

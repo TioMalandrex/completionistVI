@@ -1,0 +1,6 @@
+preview/
+media/
+dist/
+__pycache__/
+tools/make_probe.py
+tools/flatten_collectibles.py
