@@ -1,5 +1,5 @@
 --!strict
--- Completionist: the game's Progress pages in one menu. Pick a spot and the
+-- CompletionistVI: the game's Progress pages in one menu. Pick a spot and the
 -- game sets it as your destination, with its own pin and route. Needs VISE 0.6.0 or newer.
 --
 -- Open: F3, or R3 + D-pad down. Both can be changed on the Settings page.
@@ -677,7 +677,7 @@ local function set_target(s: Spot)
     local ok, why = GameUI.map.destination.set_coords({ x = x, y = y, z = s.z })
     if not ok then
         log("no destination: " .. tostring(why))
-        UI.notify("The game did not take the destination.", { title = "Completionist" })
+        UI.notify("The game did not take the destination.", { title = "CompletionistVI" })
         return
     end
     target, target_age, here = s, 0, s

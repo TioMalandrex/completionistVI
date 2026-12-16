@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Runs Completionist's own scripts inside the PS5 game: Luau, plus the part of VISE's interface they use.
+// Runs CompletionistVI's own scripts inside the PS5 game: Luau, plus the part of VISE's interface they use.
 #include "mod.h"
 #include <math.h>
 #include <setjmp.h>

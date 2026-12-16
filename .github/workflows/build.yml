@@ -48,7 +48,7 @@ jobs:
       - name: Build
         run: |
           bash ps5/mod/build.sh
-          mkdir -p dist && cp ps5/completionist-ps5.elf "dist/Completionist-PS5-$VERSION.elf"
+          mkdir -p dist && cp ps5/completionist-ps5.elf "dist/CompletionistVI-PS5-$VERSION.elf"
       - name: Test against the fake game
         run: bash ps5/mod/test.sh
       - uses: actions/upload-artifact@v7
@@ -70,4 +70,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" dist/* THIRD_PARTY_NOTICES.txt --draft --verify-tag --title "Completionist $TAG" --notes-file CHANGELOG.md
+        run: gh release create "$TAG" dist/* THIRD_PARTY_NOTICES.txt --draft --verify-tag --title "CompletionistVI $TAG" --notes-file CHANGELOG.md

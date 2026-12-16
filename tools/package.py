@@ -1,4 +1,4 @@
-"""Builds the PC zip. usage: package.py <version>   ->  dist/Completionist-<version>.zip"""
+"""Builds the PC zip. usage: package.py <version>   ->  dist/CompletionistVI-<version>.zip"""
 import re, sys, zipfile
 from pathlib import Path
 
@@ -16,7 +16,7 @@ for name in ("LICENSE", "CREDITS.md", "THIRD_PARTY_NOTICES.txt"):
 for path in [root / "scripts/completionist.luau", *sorted((root / "scripts/lib").glob("completionist_*.luau"))]:
     files[path.relative_to(root).as_posix()] = path.read_bytes()
 
-out = root / "dist" / f"Completionist-{version}.zip"
+out = root / "dist" / f"CompletionistVI-{version}.zip"
 out.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for name, data in files.items():

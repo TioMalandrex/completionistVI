@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Completionist, PS5 test. Puts a small image into the running game through ps5debug,
+// CompletionistVI, PS5 test. Puts a small image into the running game through ps5debug,
 // shows one message with the story progress, then takes its hook out again.
 // For PPSA38500 01.002.001 only: it checks the game's code first and writes nothing if that differs.
 #include <arpa/inet.h>
@@ -87,7 +87,7 @@ static void say(const char *f, ...) {
 static int stop(const char *why) {
     char line[256];
     say("stopped: %s", why);
-    snprintf(line, sizeof line, "Completionist test stopped: %s", why);
+    snprintf(line, sizeof line, "CompletionistVI test stopped: %s", why);
     notify(line);
     return 1;
 }
@@ -150,7 +150,7 @@ static bool command(uint64_t shared, uint32_t cmd, int tenths) {
 
 int main(void) {
     remove(LOG_PATH);
-    say("Completionist PS5 test");
+    say("CompletionistVI PS5 test");
     if ((pid = find_game()) < 0) return stop("start the game first.");
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(PORT), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
     s = socket(AF_INET, SOCK_STREAM, 0);
@@ -200,6 +200,6 @@ int main(void) {
     close(s);
     if (!clean) return stop("the hook is still in. Restart the game.");
     if (!shown) return stop("the game did not answer. Load into the story first.");
-    notify(r.found ? "Completionist test: all good." : "Completionist test: message yes, progress no.");
+    notify(r.found ? "CompletionistVI test: all good." : "CompletionistVI test: message yes, progress no.");
     return 0;
 }

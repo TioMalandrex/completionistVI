@@ -61,7 +61,7 @@ static void show(void) {
     *p = 0;
 
     ui.table[8] = (void *)get_text;
-    ui.title_in = (struct text_in){ui.table, "Completionist"};
+    ui.title_in = (struct text_in){ui.table, "CompletionistVI"};
     ui.body_in = (struct text_in){ui.table, ui.line};
     ui.title.in = &ui.title_in;
     ui.body.in = &ui.body_in;

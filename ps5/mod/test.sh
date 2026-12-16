@@ -59,7 +59,7 @@ run() { rm -rf "$b/data"; [ -z "${2:-}" ] || { mkdir "$b/data"; cp "$2" "$b/data
 python3 tour.py 400 open +60 > "$b/open.txt"
 
 run normal "" "$b/all.txt"
-want normal "Completionist is ready"; want normal "the mod is in"; want normal ": destination"; want normal "textures 1"; want normal "GAME GETS BACK"
+want normal "CompletionistVI is ready"; want normal "the mod is in"; want normal ": destination"; want normal "textures 1"; want normal "GAME GETS BACK"
 python3 - "$b" <<'P'
 import json, sys
 b = sys.argv[1]

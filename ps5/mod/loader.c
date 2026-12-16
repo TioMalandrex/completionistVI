@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Completionist for PS5. Puts the mod into the running game through ps5debug and stays, to keep its log and its saved ticks.
+// CompletionistVI for PS5. Puts the mod into the running game through ps5debug and stays, to keep its log and its saved ticks.
 // For PPSA38500 01.002.001 only: it checks the game's code first and writes nothing if that differs.
 // Started again while the mod runs: the old one is stopped and this one takes its place.
 #include <sys/time.h>
@@ -116,7 +116,7 @@ static void say(const char *f, ...) {
 static int stop(const char *why) {
     char line[300];
     say("stopped: %s", why);
-    snprintf(line, sizeof line, "Completionist: %s", why);
+    snprintf(line, sizeof line, "CompletionistVI: %s", why);
     notify(line);
     return 1;
 }
@@ -325,7 +325,7 @@ static void keep(uint64_t shared, uint32_t *log_at, uint32_t *save_at) {
 int main(void) {
     mkdir(DIR, 0777);
     remove(DIR "/log.txt");
-    say("Completionist for PS5");
+    say("CompletionistVI for PS5");
     if ((pid = find_game()) < 0) return stop("start the game first.");
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(PORT), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
     s = socket(AF_INET, SOCK_STREAM, 0);
@@ -437,7 +437,7 @@ int main(void) {
                 if (!fill(p.shared)) { take_out(site, p.image); return stop("could not write to the game."); }
             } else if (state == STATE_RUNNING) {
                 say("running: loaded in %u ms", word(FIELD(load_us)) / 1000);
-                notify("Completionist is ready: R3 + Down.");
+                notify("CompletionistVI is ready: R3 + Down.");
             } else if (state == STATE_FAILED) {
                 keep(p.shared, &log_at, &save_at); // why
                 take_out(site, p.image);

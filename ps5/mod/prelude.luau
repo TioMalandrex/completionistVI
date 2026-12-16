@@ -1,4 +1,4 @@
--- The part of VISE's script interface that Completionist and VISE's UI kit use.
+-- The part of VISE's script interface that CompletionistVI and VISE's UI kit use.
 -- `host` holds the functions written in C++ (mod.cpp).
 local host = ...
 local modules, loaded = host.modules, {}

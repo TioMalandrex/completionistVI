@@ -1,4 +1,8 @@
-# v1.0.0
+# v1.0.1
+
+The mod is now called **CompletionistVI**. Everything else is the same as in v1.0.0. Your settings and ticks are kept.
+
+## v1.0.0
 
 The first release, for PC and PS5.
 
@@ -12,5 +16,5 @@ The first release, for PC and PS5.
 **PC:** needs GTA VI 1.0.2.1 and VISE 0.6.0 or newer. Download the `.zip`.
 **PS5:** needs a jailbroken PS5 with ps5debug and GTA VI (PPSA38500) 01.002.001. Download the `.elf`. It is new and was tested on one console: save before you load it.
 
-How to install both is in the [README](https://github.com/bigFloofster/completionist#readme).
+How to install both is in the [README](https://github.com/bigFloofster/completionistVI#readme).
 The `.elf` as a whole is under the GPL, version 3 or later. Its source is in this repository.

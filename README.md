@@ -1,4 +1,4 @@
-# Completionist
+# CompletionistVI
 
 A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you there. It reads your progress live from the game.
 
@@ -34,7 +34,7 @@ Tested with the Vodka runner. Other runners that support VISE may work, but have
 Install:
 
 1. Install VISE and start the game once.
-2. Download the zip from the [latest release](https://github.com/bigFloofster/completionist/releases/latest).
+2. Download the zip from the [latest release](https://github.com/bigFloofster/completionistVI/releases/latest).
 3. Copy its `scripts` folder next to your runner's `.exe`, and let it merge with the one that is there.
 
 **Update:** delete `scripts/completionist.luau` and every `scripts/lib/completionist_*.luau` first, then install the new version. Your settings and ticks are kept in `scripts/.data/completionist.json`.
@@ -52,9 +52,9 @@ You need:
 Start:
 
 1. Start GTA VI, load into story mode and save.
-2. Download the `.elf` from the [latest release](https://github.com/bigFloofster/completionist/releases/latest).
+2. Download the `.elf` from the [latest release](https://github.com/bigFloofster/completionistVI/releases/latest).
 3. Send it to your PS5 with your payload sender (port 9021).
-4. Wait for "Completionist is ready", then hold **R3** and press **D-pad down**.
+4. Wait for "CompletionistVI is ready", then hold **R3** and press **D-pad down**.
 
 Do this again each time you start the game. **Update:** send the new version while the game runs and is not paused. Your ticks and settings stay on the PS5, in `/data/completionist`.
 

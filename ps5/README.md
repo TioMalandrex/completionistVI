@@ -1,6 +1,6 @@
 # PS5
 
-`mod/` is Completionist for PS5: the same scripts as on PC, with their own copy of the script engine (Luau), because VISE does not run on PS5.
+`mod/` is CompletionistVI for PS5: the same scripts as on PC, with their own copy of the script engine (Luau), because VISE does not run on PS5.
 It needs a jailbroken PS5 with ps5debug running and GTA VI (PPSA38500) 01.002.001, loaded into the story. Load no other menu, except LeonidaLoader before it.
 
 Send `completionist-ps5.elf` to the PS5 (port 9021). When it says it is ready, press R3 + Down. Load it again after each start of the game.
