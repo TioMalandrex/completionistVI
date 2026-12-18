@@ -13,7 +13,7 @@ readme = re.sub(r"<!-- pictures -->.*?<!-- /pictures -->\n+", "", readme, flags=
 files = {"README.md": readme.encode()}
 for name in ("LICENSE", "CREDITS.md", "THIRD_PARTY_NOTICES.txt"):
     files[name] = (root / name).read_bytes()
-for path in [root / "scripts/completionist.luau", *sorted((root / "scripts/lib").glob("completionist_*.luau"))]:
+for path in [root / "scripts/completionist.luau", root / "scripts/completionist_import.luau", *sorted((root / "scripts/lib").glob("completionist_*.luau"))]:
     files[path.relative_to(root).as_posix()] = path.read_bytes()
 
 out = root / "dist" / f"CompletionistVI-{version}.zip"

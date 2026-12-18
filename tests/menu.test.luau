@@ -18,7 +18,9 @@ end
 T.test("loads every spot", function()
     T.fake("PLAYER::PLAYER_PED_ID", "h", 1)
     T.fake("ENTITY::GET_ENTITY_COORDS", "v3", 0, 0, 0)
-    T.logged("4060 spots in 50 categories")
+    T.logged("4223 spots in 52 categories")
+    T.wait(100)
+    T.logged("controls: the D-pad in vehicles and the on-foot switch-off are in")
 end)
 
 T.test("nearest spot of a line becomes the destination", function()
@@ -268,8 +270,12 @@ T.test("each hint level has its own circle", function()
         tap("DOWN")
         tap("DOWN")
     end
+    for _, v in ipairs({ 25, 10, 5 }) do
+        tap("RIGHT")
+        T.logged("settings: hint " .. v)
+    end
     local before = T.log_count("look: 1 of 1")
-    tap("RIGHT") -- high: no circle
+    tap("RIGHT") -- exact spot: no circle
     T.logged("settings: hint 0")
     for _ = 1, 3 do
         tap("E")
@@ -279,4 +285,84 @@ T.test("each hint level has its own circle", function()
     end
     tap("F")
     T.equal(T.log_count("look: 1 of 1"), before)
+end)
+
+T.test("ticks from the other copy are added once", function()
+    vise.events.emit("completionist_import", "a-1359-1245\nnot-a-spot")
+    T.wait(1200)
+    T.logged("2 ticks brought over")
+    vise.events.emit("completionist_import", "a-1359-1245")
+    T.wait(1200)
+    T.equal(T.log_count("ticks brought over"), 1)
+end)
+
+T.test("the report goes to the log", function()
+    for _ = 1, 3 do
+        tap("Q") -- Story, What Next, Settings
+    end
+    for _ = 1, 9 do
+        tap("DOWN")
+    end
+    tap("RIGHT") -- Language: English -> Spanish
+    T.logged("settings: lang es")
+    tap("DOWN")
+    tap("RETURN") -- Report a Problem
+    T.logged("report: CompletionistVI 1.1.0 on PC")
+    tap("UP")
+    tap("RIGHT")
+    tap("RIGHT") -- back to English
+    T.logged("settings: lang en")
+end)
+
+T.test("the menu tells what went up since it was last opened", function()
+    tap("F4") -- closes (the shortcut is F4 since an earlier test)
+    T.wait(1000)
+    tap("F4") -- opens on Settings: the counts are kept
+    T.wait(1000)
+    tap("Q")
+    tap("Q") -- More, Extras
+    tap("DOWN")
+    tap("DOWN")
+    tap("RETURN") -- Books & Comics
+    tap("SPACE") -- found
+    tap("SPACE") -- the next one too
+    tap("F4")
+    T.wait(1000)
+    tap("F4")
+    T.wait(1000)
+    T.logged("since last time: +2 Books & Comics")
+    tap("F4")
+end)
+
+T.test("the pad shortcut works in a vehicle, where the game's menu controls are off", function()
+    T.fake("PAD::GET_CONTROL_UNBOUND_NORMAL", "f32", 1.0)
+    T.wait(250)
+    T.fake("PAD::GET_CONTROL_UNBOUND_NORMAL", "f32", 0.0)
+    T.logged("R3 is read as INPUT_FRONTEND_RS")
+    T.logged("DPAD_DOWN is read as INPUT_SCRIPT_PAD_DOWN")
+    T.fake("PAD::GET_CONTROL_UNBOUND_NORMAL", "f32", 1.0) -- and closes it again
+    T.wait(250)
+    T.fake("PAD::GET_CONTROL_UNBOUND_NORMAL", "f32", 0.0)
+    T.wait(250)
+end)
+
+T.test("getting in and out of a vehicle is noticed", function()
+    T.fake("PED::GET_VEHICLE_PED_IS_USING", "h", 7)
+    T.wait(1000)
+    T.logged("in a vehicle")
+    T.fake("PED::GET_VEHICLE_PED_IS_USING", "h", 0)
+    T.wait(1000)
+    T.logged("on foot")
+end)
+
+T.test("a vehicle can be ticked by hand", function()
+    tap("F4")
+    T.wait(500)
+    tap("Q") -- Stunts
+    tap("Q") -- Discovery
+    tap("RETURN") -- Vehicles
+    tap("RETURN") -- no place to go to, so accept ticks it
+    T.wait(200)
+    T.logged("by hand, found: ")
+    tap("F4")
 end)

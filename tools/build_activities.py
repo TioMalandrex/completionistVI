@@ -59,6 +59,9 @@ for b in books: b["name"] = b["name"].replace("¡", "").replace("ê", "e")
 watches = venues("watches", r"^Watch - ")
 arcades = venues("arcades", r"^Arcade [Mm]achine ?\(?|\)$")
 for a in arcades: a["name"] = a["name"] or None
+# Machines that look like arcade machines but can't be played (found in game).
+NOT_PLAYABLE = [(-284.1, -44.6)]
+arcades = [a for a in arcades if not any(abs(a["at"][0] - x) < 2 and abs(a["at"][1] - y) < 2 for x, y in NOT_PLAYABLE)]
 
 CATS = [("jump", "Stunt Jumps", "Jump", by_pos(jumps), 130, "completionstate"), ("base", "Base Jumps", "Base jump", by_pos(base), 25, "completionstate"),
         ("bridge", "Under the Bridge", "Bridge", by_pos(bridges), 202, "completionstate"), ("knife", "Knife Flights", "Gap", by_pos(knives), 40, "completionstate"),
@@ -66,7 +69,7 @@ CATS = [("jump", "Stunt Jumps", "Jump", by_pos(jumps), 130, "completionstate"), 
         ("race", "Races", "Race", venues("races", "", lambda n: not trial(n)), 17, None), ("trial", "Race Challenges", "Trial", venues("races", "", trial), 13, None),
         ("range", "Shooting Ranges", "Range", venues("ranges"), 16, None), ("drone", "Drone Trials", "Trial", venues("drones", r"^Top Fun Drones - "), 14, None),
         ("pool", "Pool Tables", "Table", venues("pool", r"^Pool - "), 17, None), ("golf", "Mini Golf", "Course", golf, 3, None),
-        ("arcade", "Arcade Machines", "Arcade machine", arcades, 28, None), ("gym", "Gyms", "Gym", venues("gyms"), 10, None),
+        ("arcade", "Arcade Machines", "Arcade machine", arcades, 27, None), ("gym", "Gyms", "Gym", venues("gyms"), 10, None),
         ("playlist", "Playlists", "Playlist", [dict(at=p["at"]) for p in tsv["playlists"]], 7, None),
         ("book", "Books & Comics", "Book", books, 90, None), ("watch", "Luxury Watches", "Watch", watches, 39, None)]
 LIVE = {"watch": 0x9050FF59}

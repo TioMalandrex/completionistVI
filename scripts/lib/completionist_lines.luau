@@ -39,7 +39,7 @@ return {
         { name = "Hoops", pct = "basketballhoopalllocations", of = 90, stat = { "hoopscored", "basketballhoopalllocations" }, cat = "hoop", hint = "Score one basket at each hoop." },
         { name = "Drone Trials", pct = "droneracesroutescompleted", of = 42, stat = { "droneracesroutescompleted" }, cat = "drone", hint = "Top Fun drones, three routes at each place." },
         { name = "Stunts", pct = "totalstunts", of = 300, stat = { "uniquestuntscompleted", "totalstunts" }, page = "Stunts", hint = "Jumps, flights and base jumps. Open for the lists." },
-        { name = "Challenges", pct = "challengescompleted", of = 70, stat = { "challengescompleted" }, hint = "See Progress, Challenges." },
+        { name = "Challenges", pct = "challengescompleted", of = 70, stat = { "challengescompleted" }, hint = "The game keeps no list of these that the mod can read. Pause the game: Progress, Challenges." },
         { name = "Bret's Decks", pct = "huntingsetscompleted", of = 15, stat = { "huntingsetscompleted" }, cat = "deck", hint = "Sell Bret the animals on his target decks. Open to see where they live." },
     } },
     { name = "Discovery", lines = {
@@ -77,6 +77,8 @@ return {
         { name = "Other Safes", cat = "safeb", hint = "No code known for these." },
         { name = "SCOOP Containers", cat = "scoop", hint = "You need the Cut-Off Tool." },
         { name = "Fishing Spots", cat = "fish", hint = "Where each kind of fish lives." },
+        { name = "Book Swaps", cat = "bookswap", hint = "Shelves where you swap books." },
+        { name = "Towable ATMs", cat = "towatm", hint = "ATMs you can pull out with a vehicle." },
         { name = "Garages", cat = "garage", hint = "Some are for sale later in the story." },
         { name = "Kenton's Dive Sites", cat = "dive", hint = "The wrecks with the relics for Kenton's sets." },
         { name = "Wyman's Cars", cat = "wyman", hint = "Parts for Wyman's classics. Ultimate Edition." },

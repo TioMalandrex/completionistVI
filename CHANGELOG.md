@@ -1,4 +1,20 @@
-# v1.0.1
+# v1.1.0
+
+- **Spanish and Romanian:** pick the language on the Settings page. The names the game gives things stay in English.
+- **Since last time:** when you open the menu, it says what went up since you last opened it, like "+3 Animals, +2 Stunt Jumps. 74.1% → 75.3%".
+- **Ticks between PC and PS5:** copy the other device's file and the ticks are added to yours. See the README.
+- **PS5 autoload:** started before the game, the PS5 version waits for GTA VI and loads each time the game starts.
+- **More places:** all 39 gang operations (10 more), 24 more stick-up shops including fast food, and two new lists on the More page: Book Swaps (7) and Towable ATMs (123).
+- **Where you got it:** when the game ticks a standout vehicle or weapon variant that has no known place, the menu keeps where you were, and the list shows it from then on.
+- **Report a Problem:** a line on the Settings page writes what a bug report needs to the log.
+- **Controller in vehicles:** open with R3 + D-pad down, move with the D-pad, L1 and R1. On PC these buttons also reach the game in a vehicle.
+- **PlayStation button symbols on PC** when the controller is not an Xbox one (Settings, Button Names).
+- **Easier ticking:** things with no place on the map, like most vehicles and weapons, are ticked with Enter / Cross / A too.
+- **Hint Area** (was Hint Level) has 5, 10 and 25 m circles too.
+- **On foot, the menu keeps your buttons:** with it open you can only walk, so L1 no longer takes out your gun.
+- **Fixed:** an arcade machine that cannot be played is off the list.
+
+## v1.0.1
 
 The mod is now called **CompletionistVI**. Everything else is the same as in v1.0.0. Your settings and ticks are kept.
 

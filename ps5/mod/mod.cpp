@@ -352,11 +352,12 @@ static bool start() {
     return true;
 }
 
-static uint64_t last;
+static uint64_t last, after_collect;
 static void tick_body(void *) {
     uint64_t begin = now_us();
     if (shared.state == STATE_ROOM) {
         deadline = begin + 10000000;
+        after_collect = 0;
         bool good = start();
         shared.state = good ? STATE_RUNNING : STATE_FAILED;
         shared.load_us = (uint32_t)(now_us() - begin);
@@ -375,6 +376,12 @@ static void tick_body(void *) {
     }
     double dt = (begin - last) / 1e6;
     last = begin;
+    // Luau does not collect when memory runs out, it just fails. Near the end of the room, collect
+    // in full first. Not again until it grew by 512 KB, so a big list does not cost every frame.
+    if (shared.heap_used > HEAP_SIZE / 4 * 3 && shared.heap_used > after_collect + 0x80000) {
+        lua_gc(L, LUA_GCCOLLECT, 0);
+        after_collect = shared.heap_used;
+    }
     lua_getref(L, tick_ref);
     lua_pushnumber(L, dt > 0.25 ? 0.25 : dt);
     if (lua_pcall(L, 1, 0, 0)) { failed("the mod stopped"); shared.state = STATE_FAILED; }

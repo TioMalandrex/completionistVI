@@ -284,6 +284,37 @@ static bool mail_all(uint64_t shared, uint32_t kind, void *b, uint32_t n, int pa
     return true;
 }
 
+// Ticks from the other copy of the mod (a PC's completionist.json, put here as import.json): its "ticked" text
+// goes into the saved file as "import", which the mod adds to its own ticks. Used once, then renamed.
+static uint32_t add_import(char *b, uint32_t len) {
+    static char in[SAVE_SIZE + 1];
+    FILE *f = fopen(DIR "/import.json", "r");
+    if (!f) return len;
+    size_t n = fread(in, 1, SAVE_SIZE, f);
+    fclose(f);
+    in[n] = 0;
+    rename(DIR "/import.json", DIR "/import.used.json");
+    char *v = strstr(in, "\"ticked\"");
+    if (v) for (v += 8; *v == ' ' || *v == '\t' || *v == '\r' || *v == '\n' || *v == ':'; v++) {}
+    char *e = v && *v == '"' ? v + 1 : NULL;
+    while (e && *e && *e != '"') e += e[0] == '\\' && e[1] ? 2 : 1;
+    if (!e || *e != '"') { say("import.json has no ticks"); return len; }
+    static const char head[] = "{\"import\":";
+    uint32_t hl = sizeof head - 1, vl = (uint32_t)(e + 1 - v), at = 0;
+    while (at < len && b[at] != '{') at++;
+    uint32_t rest = at < len ? len - at - 1 : 0; // what follows the old file's "{"
+    uint32_t i = at + 1;
+    while (i < len && (b[i] == ' ' || b[i] == '\n' || b[i] == '\r' || b[i] == '\t')) i++;
+    bool empty = rest == 0 || i >= len || b[i] == '}';
+    if (hl + vl + 1 + (empty ? 1 : rest) > SAVE_SIZE) { say("import.json is too big"); return len; }
+    if (empty) { rest = 0; b[hl + vl] = '}'; }
+    else { memmove(b + hl + vl + 1, b + at + 1, rest); b[hl + vl] = ','; }
+    memcpy(b, head, hl);
+    memcpy(b + hl, v, vl);
+    say("ticks from import.json added");
+    return hl + vl + 1 + rest;
+}
+
 // The game gave the memory: the saved file, the scripts and the letters go in, then the mod may start.
 static bool fill(uint64_t shared) {
     struct place p = {.shared = shared};
@@ -291,6 +322,7 @@ static bool fill(uint64_t shared) {
     uint32_t len = 0, one = 1;
     FILE *f = fopen(DIR "/completionist.json", "r");
     if (f) { len = fread(b, 1, SAVE_SIZE, f); fclose(f); }
+    len = add_import(b, len);
     say("sending the scripts");
     return mail_all(shared, MAIL_SAVE, b, len, 60) && set(FIELD(save_len), &len, 4)
         && mail_all(shared, MAIL_LOAD, (void *)mod_load, mod_load_end - mod_load, 60) && set(FIELD(go), &one, 4);
@@ -322,26 +354,32 @@ static void keep(uint64_t shared, uint32_t *log_at, uint32_t *save_at) {
     if (good && !rename(DIR "/completionist.json.new", DIR "/completionist.json")) *save_at = seq;
 }
 
-int main(void) {
-    mkdir(DIR, 0777);
-    remove(DIR "/log.txt");
-    say("CompletionistVI for PS5");
-    if ((pid = find_game()) < 0) return stop("start the game first.");
+// What a start in the game ended with.
+enum { DONE, FAILED, GONE, NO_DEBUG, NOT_YET };
+static bool waiting; // started before the game (Payload Manager's autoload): runs again at each start of the game
+
+static int quiet(int why, const char *text) { // while waiting, some faults are only "not yet"
+    if (waiting) { say("not yet: %s", text); return why; }
+    stop(text);
+    return FAILED;
+}
+
+static int session(void) {
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(PORT), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
     s = socket(AF_INET, SOCK_STREAM, 0);
-    if (s < 0 || connect(s, (void *)&a, sizeof a)) return stop("ps5debug is not running.");
+    if (s < 0 || connect(s, (void *)&a, sizeof a)) return quiet(NO_DEBUG, "ps5debug is not running.");
     int one = 1;
     setsockopt(s, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
     struct timeval patience = {15, 0};
     setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &patience, sizeof patience);
 
     for (unsigned i = 0; i < sizeof CHECKED / sizeof *CHECKED; i++)
-        if (!lock_call(GAME + CHECKED[i], LOCK, 0x80)) return stop("this game version is not supported. It needs 01.002.001.");
+        if (!lock_call(GAME + CHECKED[i], LOCK, 0x80)) return quiet(NOT_YET, "this game version is not supported. It needs 01.002.001.");
 
     for (unsigned i = 0; i < sizeof SAME / sizeof *SAME; i++) {
         uint8_t b[16];
         if (!get(GAME + SAME[i].at, b, SAME[i].n) || memcmp(b, SAME[i].code, SAME[i].n))
-            return stop("this game version is not supported. It needs 01.002.001.");
+            return quiet(NOT_YET, "this game version is not supported. It needs 01.002.001.");
     }
 
     // Is ours already in? Then stop it and use its room again.
@@ -428,7 +466,7 @@ int main(void) {
 
     uint32_t log_at = 0, save_at = 0, state = STATE_NEW;
     for (int i = 0;; i++) {
-        if (word(FIELD(owner)) != me) return 0; // another one took over, or the game is gone
+        if (word(FIELD(owner)) != me) return find_game() == pid ? DONE : GONE; // another one took over, or the game is gone
         keep(p.shared, &log_at, &save_at);
         uint32_t now = word(FIELD(state));
         if (now != state) {
@@ -451,10 +489,44 @@ int main(void) {
         if (state == STATE_NEW && i == 300) say("the game has not called it yet: load into the story");
         if (i % 100 == 99) {
             uint64_t now_magic = 0;
-            if (!get(FIELD(magic), &now_magic, 8) || now_magic != SHARED_MAGIC || find_game() != pid) { say("the game is gone"); return 0; }
+            if (!get(FIELD(magic), &now_magic, 8) || now_magic != SHARED_MAGIC || find_game() != pid) { say("the game is gone"); return GONE; }
             if (i % 1500 == 1499) say("ticks %u, frames %u, tick %u us (worst %u), pieces up to %u, scripts use %u KB", word(FIELD(ticks)),
                 word(FIELD(frames)), word(FIELD(last_us)), word(FIELD(worst_us)), word(FIELD(worst_pieces)), word(FIELD(heap_used)) >> 10);
         }
         usleep(200000);
+    }
+}
+
+// Started while the game runs: one start in it. Started before the game (autoload): waits for the game, and again after
+// each time it closes, until another copy takes over. Only the newest waiting copy stays.
+int main(void) {
+    mkdir(DIR, 0777);
+    remove(DIR "/log.txt");
+    say("CompletionistVI for PS5");
+    int tries = 0;
+    for (;;) {
+        if ((pid = find_game()) < 0) {
+            if (!waiting) {
+                waiting = true;
+                FILE *f = fopen(DIR "/waiting", "w");
+                if (f) { fprintf(f, "%d", getpid()); fclose(f); }
+                say("waiting for the game");
+            }
+            int who = 0;
+            FILE *f = fopen(DIR "/waiting", "r");
+            if (f) { if (fscanf(f, "%d", &who) != 1) who = 0; fclose(f); }
+            if (who != getpid()) { say("a newer copy waits now"); return 0; }
+            tries = 0;
+            sleep(3);
+            continue;
+        }
+        if (waiting && tries == 0) { say("the game started"); sleep(30); } // let it start up
+        int r = session();
+        if (s >= 0) { close(s); s = -1; }
+        if (!waiting) return r == FAILED;
+        if (r == DONE || r == FAILED) return r == FAILED;
+        if (r == GONE) { tries = 0; while (find_game() == pid) sleep(3); continue; }
+        if (++tries > 20) { stop("gave up: see /data/completionist/log.txt"); return 1; }
+        sleep(10); // ps5debug or the game is not ready yet
     }
 }

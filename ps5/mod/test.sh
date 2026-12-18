@@ -64,6 +64,7 @@ python3 - "$b" <<'P'
 import json, sys
 b = sys.argv[1]
 a, w = json.load(open(b + "/first.json")), json.load(open(b + "/data/completionist.json"))
+a.pop("last", None); w.pop("last", None) # "since last time": its counts depend on how fast each one runs
 assert a == w, "the PS5 image saved something else than the scripts do"
 from pathlib import Path
 import importlib.util, os, re
@@ -78,6 +79,17 @@ assert sheet == open(b + "/texture.bin", "rb").read(), "the letter sheet changed
 P
 echo "ok   normal: the same picture, the same save file, the right letter sheet"
 run keep "$b/first.json"; want keep "the mod is in"; cmp "$b/first.json" "$b/data/completionist.json" || bad keep; echo "ok   keep: a saved file is read and stays as it is"
+rm -rf "$b/data"; mkdir "$b/data"; cp "$b/first.json" "$b/data/completionist.json" # a PC's ticks, put there as import.json
+printf '{"settings":{"key":"F4"},"ticked":"imp-one\\nimp-two"}' > "$b/data/import.json"
+bash whole.sh "$b/open.txt" whole-import.txt import > "$b/log.txt" 2>&1 || bad import
+no import "CRASH|BAD|BROKEN|UNEXPECTED|the mod failed|damaged"; want import "ticks from import.json added"; want import "2 ticks brought over"
+python3 - "$b/data" <<'P'
+import json, os, sys
+d = sys.argv[1]; s = json.load(open(d + "/completionist.json"))
+assert "import" not in s and "imp-one\nimp-two" in s["ticked"], s.keys()
+assert os.path.exists(d + "/import.used.json") and not os.path.exists(d + "/import.json")
+P
+echo "ok   import: ticks from a PC copy are added once"
 python3 - "$b" <<'P' # many ticks: the save goes back and forth in several pieces
 import json, sys
 s = json.load(open(sys.argv[1] + "/first.json")); s["settings"].pop("pad"); s["ticked"] += "".join(f"\nk{i:08x}" for i in range(0x1000, 0x1000 + 5000))

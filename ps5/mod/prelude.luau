@@ -12,7 +12,7 @@ local function to_text(...)
 end
 
 -- The controller's buttons as the system has them, under the names VISE uses.
-local PAD = { L3 = 0x2, R3 = 0x4, DPAD_UP = 0x10, DPAD_RIGHT = 0x20, DPAD_DOWN = 0x40, DPAD_LEFT = 0x80,
+local PAD = { L3 = 0x2, R3 = 0x4, LS = 0x2, RS = 0x4, DPAD_UP = 0x10, DPAD_RIGHT = 0x20, DPAD_DOWN = 0x40, DPAD_LEFT = 0x80,
     LB = 0x400, RB = 0x800, Y = 0x1000, B = 0x2000, A = 0x4000, X = 0x8000 }
 local pad_now = nil -- read once in a tick
 

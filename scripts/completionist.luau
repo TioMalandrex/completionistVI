@@ -17,11 +17,54 @@ local PAGES: { any } = require("completionist_lines")
 local Draw, Input = UI.draw, UI.input
 
 local ARRIVE = 12 -- metres
+local VERSION = "1.1.0"
+
+-- Other languages -------------------------------------------------------------------
+-- Letters the menu's font lacks are written plainly (the font has é, ñ, ü but not á, ș, ț...).
+local PLAIN: { [string]: string } = { ["á"] = "a", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["Á"] = "A", ["É"] = "E", ["Í"] = "I",
+    ["Ó"] = "O", ["Ú"] = "U", ["Ñ"] = "N", ["¿"] = "", ["¡"] = "", ["ă"] = "a", ["â"] = "a", ["î"] = "i", ["ș"] = "s", ["ț"] = "t",
+    ["ş"] = "s", ["ţ"] = "t", ["Ă"] = "A", ["Â"] = "A", ["Î"] = "I", ["Ș"] = "S", ["Ț"] = "T", ["Ş"] = "S", ["Ţ"] = "T" }
+local function fold(s: string): string
+    return (string.gsub(s, "[\xC2-\xDF][\x80-\xBF]", function(c: string): string?
+        return PLAIN[c]
+    end))
+end
+local words: { [string]: string }? = nil
+local function use_language(id: string)
+    -- Only the language in use is loaded, and folded where it is.
+    local t: { [string]: string }? = if id == "es" then require("completionist_lang_es")
+        elseif id == "ro" then require("completionist_lang_ro") else nil
+    if t ~= nil then
+        for k, v in pairs(t) do
+            t[k] = fold(v)
+        end
+    end
+    words = t
+end
+-- The menu's text in the language picked. English text that has no translation stays.
+local function L(s: string): string
+    local w = words
+    if w == nil then
+        return s
+    end
+    local found = w[s]
+    if found ~= nil then
+        return found
+    end
+    local head, rest = string.match(s, "^(%a+: )(.+)$") -- "Set: ...", "Challenge: ..."
+    if head ~= nil and w[head] ~= nil then
+        return w[head] .. rest
+    end
+    return s
+end
+local function F(text: string, ...: any): string
+    return string.format(L(text), ...)
+end
 
 type Spot = { cat: any, id: string, x: number, y: number, z: number, name: string, dist: number,
     key: number?, stat: { number }?, both: boolean?, burnt: string?, note: string?, left: string?,
     code: string?, areas: { number }?,
-    names: { number }?, nowhere: boolean? } -- names: what the game calls it; nowhere: no known place; areas: x, y, z, radius for each place an animal lives
+    names: { number }?, nowhere: boolean?, kept: boolean? } -- names: what the game calls it; nowhere: no known place; areas: x, y, z, radius for each place an animal lives
 
 local function log(s: string)
     vise.log("completionist: " .. s)
@@ -38,11 +81,14 @@ local SETTINGS: { any } = {
         choices = { { "F3", "F3" }, { "F4", "F4" }, { "F6", "F6" }, { "F8", "F8" }, { "F9", "F9" }, { "F11", "F11" } } },
     { id = "pad", name = "Controller Shortcut", start = "down", hint = "Opens and closes this menu. Hold the stick in, then press the second button.",
         choices = { { "down", "R3 + Down" }, { "up", "R3 + Up" }, { "left", "R3 + Left" }, { "right", "R3 + Right" }, { "sticks", "L3 + R3" } } },
-    { id = "hint", name = "Hint Level", start = 0, choices = { -- how far the circle reaches; 0: none
-        { 150, "Very low: 150 m", "Hidden things only get a wide circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
-        { 100, "Low: 100 m", "Hidden things only get a circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
-        { 50, "Medium: 50 m", "Hidden things only get a small circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
-        { 0, "High: exact spot", "Routes and distances lead to the exact spot." } } },
+    { id = "hint", name = "Hint Area", start = 0, choices = { -- how far the circle reaches; 0: none
+        { 150, "150 m", "Hidden things only get a wide circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
+        { 100, "100 m", "Hidden things only get a circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
+        { 50, "50 m", "Hidden things only get a small circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
+        { 25, "25 m", "Hidden things only get a small circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
+        { 10, "10 m", "Hidden things only get a small circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
+        { 5, "5 m", "Hidden things only get a small circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
+        { 0, "Exact spot", "Routes and distances lead to the exact spot." } } },
     { id = "alert", name = "Nearby Alerts", start = 100, hint = "Shows a message when you come this close to a collectible you have not found yet.",
         choices = { { 0, "Off", "No message when you pass a collectible you have not found yet." }, { 50, "50 m" }, { 100, "100 m" }, { 200, "200 m" } } },
     { id = "go_on", name = "Auto Next Destination", start = true, choices = {
@@ -52,15 +98,17 @@ local SETTINGS: { any } = {
         choices = { { 5, "5 stops" }, { 10, "10 stops" }, { 15, "15 stops" }, { 20, "20 stops" } } },
     { id = "shown", name = "Spots on the Map", start = 24, hint = "\"Show on map\" in a list draws circles on the game's map. This is how many, the closest first.",
         choices = { { 12, "12 spots" }, { 24, "24 spots" }, { 48, "48 spots" } } },
-    { id = "size", name = "Circle Size", start = 60, hint = "How far the circles of tours and \"Show on map\" reach around a spot. The hint level has its own size.",
+    { id = "size", name = "Circle Size", start = 60, hint = "How far the circles of tours and \"Show on map\" reach around a spot. The hint area has its own size.",
         choices = { { 30, "30 m" }, { 60, "60 m" }, { 100, "100 m" }, { 150, "150 m" } } },
+    { id = "glyphs", name = "Button Names", start = "auto", hint = "The names of the controller buttons in this menu.",
+        choices = { { "auto", "Automatic", "PlayStation names when the controller is not an Xbox one (VISE only sees Xbox ones)." },
+            { "ps", "PlayStation" }, { "xbox", "Xbox" } } },
+    { id = "lang", name = "Language", start = "en", hint = "The language of this menu. Names from the game stay in English.",
+        choices = { { "en", "English" }, { "es", "Español" }, { "ro", fold("Română") } } },
 }
 local PS5 = (vise :: any).platform == "ps5"
 if PS5 then
     table.remove(SETTINGS, 1) -- no keyboard
-    for action, name in pairs({ accept = "\u{D7}", back = "O", alt = "Square", extra = "Triangle", tab_left = "L1", tab_right = "R1" }) do
-        Input.bind(action, nil, nil, nil, name)
-    end
     Input.set_device("pad")
 end
 local set: { [string]: any } = {}
@@ -77,6 +125,8 @@ do
     end
 end
 
+use_language(set.lang)
+
 local function choice(s: any): number
     for i, c in ipairs(s.choices) do
         if c[1] == set[s.id] then
@@ -86,12 +136,40 @@ local function choice(s: any): number
     return 1
 end
 
+-- PlayStation or Xbox names for the buttons (the PS5 version always has PlayStation ones).
+local PS_NAMES = { accept = "\u{D7}", back = "O", alt = "Square", extra = "Triangle", tab_left = "L1", tab_right = "R1" }
+local XBOX_NAMES = { accept = "A", back = "B", alt = "X", extra = "Y", tab_left = "LB", tab_right = "RB" }
+local glyphs_now: string? = nil
+local function use_glyphs()
+    local want = set.glyphs or "auto"
+    if PS5 then
+        want = "ps"
+    elseif want == "auto" then
+        local ok, xbox = pcall(function()
+            return (vise.input :: any).pad_connected()
+        end)
+        want = if ok and xbox == true then "xbox" else "ps"
+    end
+    if want ~= glyphs_now then
+        glyphs_now = want
+        for action, name in pairs(if want == "ps" then PS_NAMES else XBOX_NAMES) do
+            Input.bind(action, nil, nil, nil, name)
+        end
+    end
+end
+use_glyphs()
 local function change(s: any, by: number)
     set[s.id] = s.choices[(choice(s) - 1 + by) % #s.choices + 1][1]
     if vise.storage.set("settings", set) ~= true then
         log("could not save the settings")
     end
     log("settings: " .. s.id .. " " .. tostring(set[s.id]))
+    if s.id == "lang" then
+        use_language(set.lang)
+    end
+    if s.id == "glyphs" then
+        use_glyphs()
+    end
 end
 
 -- Data ------------------------------------------------------------------------
@@ -168,6 +246,34 @@ local function save_ticks()
     end
 end
 
+-- Where you got a special version that has no known place: kept when the game ticks it,
+-- as "id=x,y" lines. Only those the game ticks while the mod runs, never the ones it read at start.
+local places: { [string]: string } = {}
+do
+    local kept_n = 0
+    local saved = vise.storage.get("places")
+    if type(saved) == "string" then
+        for id, x, y in string.gmatch(saved, "([^\n=]+)=(-?[%d.]+),(-?[%d.]+)") do
+            places[id] = x .. "," .. y
+        end
+    end
+    for _, cat in ipairs(cats) do
+        if cat.base == "kitcollected" then
+            for _, s in ipairs(cat.spots) do
+                local p = places[s.id]
+                if p ~= nil and s.nowhere then
+                    local x, y = string.match(p, "(.+),(.+)")
+                    s.x, s.y, s.nowhere, s.kept = tonumber(x) or 0, tonumber(y) or 0, nil, true
+                    kept_n += 1
+                end
+            end
+        end
+    end
+    if kept_n > 0 then
+        log(string.format("%d places you kept", kept_n))
+    end
+end
+
 -- Everything in one list, the closest first.
 local CLOSEST = 60
 local near_cat: any = { id = "near", name = "Closest To You", one = "Spot", spots = {}, found = 0, total = 0 }
@@ -206,6 +312,7 @@ local function recount()
 end
 recount()
 
+local told_own: { [string]: boolean } = {} -- the note on lists the game keeps, once each
 local function set_found(s: Spot, on: boolean)
     found[s.id] = if on then true else nil
     ticked[s.id] = found[s.id]
@@ -226,7 +333,7 @@ local function read_player()
     end
 end
 
--- Below the high hint level, the menu works with a circle (set.hint metres) for hidden things. The spot is somewhere in it, never in the middle.
+-- With a hint area, the menu works with a circle (set.hint metres) for hidden things. The spot is somewhere in it, never in the middle.
 for _, id in ipairs({ "waink", "card", "doubloon", "ocio", "watch", "playlist", "style", "book", "flamingo", "underwater", "tag", "mural", "art",
     "kirk", "wyman", "meteorite", "sit", "egg", "scoop" }) do
     by_id[id].hidden = true
@@ -282,17 +389,17 @@ local function where(s: Spot): string
     end
     local d = distance(s)
     if d == 0 then
-        return "here"
+        return L("here")
     elseif vague(s) then
         if d < set.hint then
-            return "around here"
+            return L("around here")
         end
         d = math.floor(d / 50 + 0.5) * 50
     end
     local far = if d < 1000 then string.format("%d m", math.floor(d + 0.5)) else string.format("%.1f km", d / 1000)
     local x, y = place(s)
     local turn = math.floor(math.atan2(y - py, x - px) / (math.pi / 4) + 0.5) % 8
-    return far .. " " .. COMPASS[turn + 1]
+    return far .. " " .. L(COMPASS[turn + 1])
 end
 
 local function nearest(cat: any, exact: boolean?): Spot?
@@ -432,6 +539,22 @@ local function sync_burnt(cat: any)
     end
 end
 
+-- Just ticked by the game, with no known place: keep where the player is.
+local function keep_place(s: Spot)
+    s.x, s.y, s.nowhere, s.kept = px, py, nil, true
+    s.cat.placed = nil
+    places[s.id] = string.format("%.1f,%.1f", px, py)
+    local out = {}
+    for id, p in pairs(places) do
+        table.insert(out, id .. "=" .. p)
+    end
+    table.sort(out)
+    if vise.storage.set("places", table.concat(out, "\n")) ~= true then
+        log("could not save the places")
+    end
+    log(string.format("place kept: %s at %.1f %.1f", s.id, px, py))
+end
+
 -- Animals, vehicles and weapons: the game's lists of the ones studied (cat.kind).
 -- Fish, special versions, deck animals: a statistic for each (cat.base).
 local function sync_names(cat: any)
@@ -447,6 +570,9 @@ local function sync_names(cat: any)
                 end
                 if ok and on == true then
                     found[s.id] = true
+                    if s.nowhere and not cat.waiting and cat.base == "kitcollected" and has_pos then
+                        keep_place(s)
+                    end
                     break
                 end
             end
@@ -458,6 +584,7 @@ local synced: { any } = {}
 for _, cat in ipairs(cats) do
     if cat.keyed or cat.live ~= nil or cat.done ~= nil or cat.burns or cat.kind ~= nil or cat.base ~= nil or cat.counter ~= nil then
         table.insert(synced, cat)
+        cat.waiting = true -- not read from the game yet
     end
 end
 
@@ -484,6 +611,7 @@ local function sync_next(after: any)
     elseif cat.counter ~= nil then
         sync_counter(cat)
     end
+    cat.waiting = nil
     recount()
 end
 
@@ -499,16 +627,23 @@ local function read_line(l: any)
         l.value, l.hint = c[2], c[3] or l.set.hint
         return
     end
+    if l.action ~= nil then
+        l.value = ""
+        return
+    end
     local pct = if l.pct ~= nil then stat("totalprogressmade", l.pct) else nil
     local n = if l.stat ~= nil then stat(l.stat[1], l.stat[2], l.stat[3]) else nil
     local cat, of = if l.cat ~= nil then by_id[l.cat] else nil, l.of
+    local real = n ~= nil or pct ~= nil -- read from the game, not a stand-in
     if l.pct == nil and l.stat == nil and cat ~= nil then
         n, of = cat.found, cat.total
+        real = not cat.waiting
     elseif n == nil and pct ~= nil and of ~= nil then
         n = math.floor(pct * of / 100 + 0.5)
     elseif n == nil and l.pct == nil then
         n = 0 -- a count the game has not started yet
     end
+    l.n = if real and of ~= nil and not l.money then n else nil -- for "since last time"
     local part = if pct ~= nil then pct / 100 elseif n ~= nil and of ~= nil then n / of else 0
     l.part = math.clamp(part, 0, 1)
     l.done = part >= 0.9999
@@ -540,6 +675,7 @@ do
     for _, s in ipairs(SETTINGS) do
         table.insert(lines, { name = s.name, hint = s.hint, set = s })
     end
+    table.insert(lines, { name = "Report a Problem", hint = "Adds what a bug report needs to the log file. Then send that file with your report.", action = "report" })
     table.insert(PAGES, { name = "Settings", lines = lines })
 end
 
@@ -568,6 +704,87 @@ local function read_pages()
         for _, l in ipairs(page.lines) do
             read_line(l)
         end
+    end
+end
+
+-- Since last time ----------------------------------------------------------------------------
+-- When the menu opens, what went up since it was last opened (kept between game sessions).
+-- A count only counts once the game has given it.
+local tracked: { { key: string, line: any } } = {}
+do
+    local seen: { [string]: boolean } = {}
+    for _, page in ipairs(PAGES) do
+        if page ~= next_page and page.name ~= "More" and page.name ~= "Settings" then
+            for _, l in ipairs(page.lines) do
+                local key = if l.pct ~= nil then "p:" .. l.pct elseif l.cat ~= nil and l.stat == nil then "c:" .. l.cat else "n:" .. l.name
+                if l.page == nil and l.cat ~= "near" and not l.money and not seen[key] then
+                    seen[key] = true
+                    table.insert(tracked, { key = key, line = l })
+                end
+            end
+        end
+    end
+end
+local last_n: { [string]: number } = {}
+local last_pct: number? = nil
+do
+    local saved = vise.storage.get("last")
+    if type(saved) == "table" then
+        last_pct = if type(saved.pct) == "number" then saved.pct else nil
+        if type(saved.n) == "string" then
+            for k, v in string.gmatch(saved.n, "([^=\n]+)=(%d+)") do
+                last_n[k] = tonumber(v) :: number
+            end
+        end
+    end
+end
+local news, news_age = "", 0 -- shown at the foot of the menu for a while after it opens
+
+local function since_last()
+    if not has_pos then
+        return -- no game to compare yet
+    end
+    local first = next(last_n) == nil
+    local ups: { { by: number, name: string } } = {}
+    for _, t in ipairs(tracked) do
+        local n = t.line.n
+        if n ~= nil then
+            local was = last_n[t.key]
+            if was ~= nil and n > was then
+                table.insert(ups, { by = n - was, name = t.line.name })
+            end
+            last_n[t.key] = n
+        end
+    end
+    table.sort(ups, function(a, b)
+        return if a.by == b.by then a.name < b.name else a.by > b.by
+    end)
+    local parts = {}
+    for i = 1, math.min(4, #ups) do
+        table.insert(parts, "+" .. ups[i].by .. " " .. L(ups[i].name))
+    end
+    if #ups > 4 then
+        table.insert(parts, F("and %d more", #ups - 4))
+    end
+    local text = table.concat(parts, ", ")
+    local now = overall
+    if now ~= nil and now > 0 then
+        if last_pct ~= nil and now >= last_pct + 0.05 then
+            text ..= (if text ~= "" then ". " else "") .. string.format("%.1f%% \u{2192} %.1f%%", last_pct, now)
+        end
+        last_pct = now
+    end
+    local out = {}
+    for k, v in pairs(last_n) do
+        table.insert(out, k .. "=" .. v)
+    end
+    table.sort(out)
+    if vise.storage.set("last", { pct = last_pct, n = table.concat(out, "\n") }) ~= true then
+        log("could not save the counts for \"since last time\"")
+    end
+    if text ~= "" and not first then
+        news, news_age = F("Since last time: %s", text) .. ".", 0
+        log("since last time: " .. text)
     end
 end
 
@@ -677,7 +894,7 @@ local function set_target(s: Spot)
     local ok, why = GameUI.map.destination.set_coords({ x = x, y = y, z = s.z })
     if not ok then
         log("no destination: " .. tostring(why))
-        UI.notify("The game did not take the destination.", { title = "CompletionistVI" })
+        UI.notify(L("The game did not take the destination."), { title = "CompletionistVI" })
         return
     end
     target, target_age, here = s, 0, s
@@ -705,7 +922,7 @@ local function go_on()
     local n = if set.go_on and tour == nil then nearest(s.cat) else nil
     if n ~= nil and GameUI.map.destination.get() == nil then
         set_target(n)
-        UI.notify("Next: " .. n.name .. ", " .. where(n) .. ".", { title = s.name .. " done" })
+        UI.notify(F("Next: %s, %s.", n.name, where(n)), { title = F("%s done", s.name) })
     end
 end
 
@@ -843,7 +1060,7 @@ local function go_to_stop()
     end
     local s = t.stops[t.i]
     if s == nil then
-        UI.notify("That was the last stop.", { title = t.cat.name })
+        UI.notify(L("That was the last stop."), { title = L(t.cat.name) })
         log("tour finished")
         end_tour()
         return
@@ -863,13 +1080,13 @@ local function go_to_stop()
         end_tour()
         return
     end
-    UI.notify(string.format("Stop %d of %d: %s", t.i, #t.stops, s.name), { title = t.cat.name })
+    UI.notify(F("Stop %d of %d: %s", t.i, #t.stops, s.name), { title = L(t.cat.name) })
 end
 
 local function start_tour(cat: any)
     local stops = plan_tour(cat)
     if #stops == 0 then
-        UI.notify("Nothing here has a place to go to.", { title = cat.name })
+        UI.notify(L("Nothing here has a place to go to."), { title = L(cat.name) })
         return
     end
     tour = { cat = cat, stops = stops, i = 1, there = false }
@@ -899,7 +1116,7 @@ local function follow_tour()
     end
 end
 
--- The hint level has changed, or one spot (s) was shown or hidden again: everything on the map follows.
+-- The hint area has changed, or one spot (s) was shown or hidden again: everything on the map follows.
 local function hints_changed(s: Spot?)
     for _, a in ipairs(table.clone(shades)) do
         if string.sub(a.key, 1, 5) == "list-" and (s == nil or s.cat == a.cat) then
@@ -947,7 +1164,7 @@ local function near_alert(menu_open: boolean)
     if best ~= nil then
         told[best.id] = true
         alert_age = 0
-        UI.notify(if vague(best) then best.name .. " is close. Look around." else best.name .. ", " .. where(best), { title = best_cat.name })
+        UI.notify(if vague(best) then F("%s is close. Look around.", best.name) else best.name .. ", " .. where(best), { title = L(best_cat.name) })
         log("nearby: " .. best.id)
     end
 end
@@ -1080,14 +1297,88 @@ local function go_nearest(cat: any)
     end
 end
 
+-- Report a problem: what a bug report needs, written to the log.
+local function report()
+    local mine = 0
+    for _ in pairs(ticked) do
+        mine += 1
+    end
+    local waiting = 0
+    for _, c in ipairs(synced) do
+        waiting += if c.waiting then 1 else 0
+    end
+    local parts = {}
+    for _, s in ipairs(SETTINGS) do
+        table.insert(parts, s.id .. "=" .. tostring(set[s.id]))
+    end
+    log(string.format("report: CompletionistVI %s on %s, text from the %s font, natives %s", VERSION, if PS5 then "PS5" else "PC",
+        Draw.font_source(), tostring(vise.native.available())))
+    log("report: settings " .. table.concat(parts, " "))
+    log(string.format("report: %s%% done, %d of %d spots found, %d ticked by hand, %d of %d lists read, position %s",
+        if overall ~= nil then string.format("%.1f", overall) else "?", near_cat.found, near_cat.total, mine, #synced - waiting, #synced,
+        if has_pos then string.format("%.0f %.0f", px, py) else "unknown"))
+    log(string.format("report: destination %s, tour %s, %d areas on the map", if target ~= nil then target.id else "none",
+        if tour ~= nil then tour.cat.id else "none", #shades))
+    UI.notify(L(if PS5 then "Details were added to /data/completionist/log.txt. Send that file with your report."
+        else "Details were added to vise.log in your game folder. Send that file with your report."), { title = "CompletionistVI" })
+end
+
+-- Ticks from your other copy of the mod (PC <-> PS5). On PS5 the loader puts them in "import";
+-- on PC the small completionist_import.luau script sends them.
+local brought, brought_told = 0, true
+local function take_ticks(text: any): number
+    local n = 0
+    if type(text) == "string" then
+        for id in string.gmatch(text, "[^\n]+") do
+            if not ticked[id] then
+                ticked[id], found[id] = true, true
+                n += 1
+            end
+        end
+    end
+    if n > 0 then
+        save_ticks()
+        recount()
+        brought, brought_told = brought + n, false
+        log(n .. " ticks brought over from the other copy")
+    end
+    return n
+end
+do
+    local text = vise.storage.get("import")
+    if text ~= nil then
+        take_ticks(text)
+        vise.storage.remove("import")
+    end
+end
+local imports: { string } = {}
+vise.events.on("completionist_import", function(text: any)
+    if type(text) == "string" then
+        table.insert(imports, text) -- taken on our own tick
+    end
+end)
+local function take_imports()
+    while #imports > 0 do
+        local n = take_ticks(table.remove(imports, 1))
+        vise.events.emit("completionist_import_done", n)
+    end
+    if not brought_told then
+        brought_told = true
+        UI.notify(F("%d ticks were brought over from your other copy of the mod.", brought), { title = "CompletionistVI" })
+    end
+end
+
 function screen.update(_self: any, dt: number): boolean
     age += dt
+    news_age += dt
     if open_cat == nil then
         local lines = PAGES[page_i].lines
         line_i = step(line_i, #lines)
         local line = lines[line_i]
         local cat = by_id[line.cat or ""]
-        if line.set ~= nil and (Input.pressed("accept") or Input.pressed("right") or Input.pressed("left")) then
+        if line.action == "report" and Input.pressed("accept") then
+            report()
+        elseif line.set ~= nil and (Input.pressed("accept") or Input.pressed("right") or Input.pressed("left")) then
             change(line.set, if Input.pressed("left") then -1 else 1)
             read_line(line)
             if line.set.id == "hint" then
@@ -1109,6 +1400,8 @@ function screen.update(_self: any, dt: number): boolean
             open_cat = cat
             spot_i, top_row = 1, 1
             build_list()
+        elseif Input.pressed("accept") and line.cat == nil and line.hint ~= nil then
+            UI.notify(L(line.hint), { title = L(line.name) }) -- a count with no list behind it
         elseif Input.pressed("extra") and cat ~= nil then
             go_nearest(cat)
         elseif Input.pressed("alt") then
@@ -1153,16 +1446,20 @@ function screen.update(_self: any, dt: number): boolean
         if not unshade(s.id) then
             shade(s.id, s.name, s.areas, s.cat)
         end
-    elseif s ~= nil and Input.pressed("accept") then
-        if s.nowhere then
-            return true
-        elseif going(s) then
+    elseif s ~= nil and Input.pressed("accept") and not s.nowhere then
+        if going(s) then
             drop_target()
         else
             set_target(s)
         end
-    elseif s ~= nil and Input.pressed("alt") then
+    elseif s ~= nil and (Input.pressed("alt") or (s.nowhere and Input.pressed("accept"))) then
+        log((if found[s.id] then "by hand, not found: " else "by hand, found: ") .. s.id)
         set_found(s, not found[s.id])
+        local c = s.cat
+        if found[s.id] and (c.kind ~= nil or c.base ~= nil) and not told_own[c.id] then
+            told_own[c.id] = true
+            UI.notify(L("Ticked in this list. The count on the page is the game's own: it goes up when the game ticks it."), { title = L(c.name) })
+        end
         if going(s) then
             drop_target()
         end
@@ -1227,20 +1524,25 @@ local function row(n: number, label: string, value: string, on: boolean, mark: b
     Draw.text(label, tx, y + 15 - up, { size = 25, color = colour, max_width = W - PAD * 2 - 190 - (tx - X - PAD) })
 end
 
--- A button's name; on PS5 its symbol. Returns the width. Outlines are a shape with a smaller one on top: the game
--- draws a limited number of pieces.
+-- A button's name; with PlayStation names its symbol. Returns the width. Outlines are a shape with a smaller one on
+-- top: the game draws a limited number of pieces.
 local function button_name(action: string, x: number, y: number): number
     local name = Input.name(action)
-    if PS5 and name == "Square" then
+    local ps = glyphs_now == "ps" and Input.device() == "pad"
+    if ps and name == "Square" then
         Draw.rect(x, y + 4, 16, 16, C.pink)
         Draw.rect(x + 2.5, y + 6.5, 11, 11, C.panel)
         return 16
-    elseif PS5 and name == "Triangle" then
+    elseif ps and name == "Triangle" then
         Draw.shape("tri_down", x - 2, y - 3, 22, 30, C.pink, 180)
         Draw.shape("tri_down", x + 3, y + 5, 12, 16, C.panel, 180)
         return 18
+    elseif ps and name == "O" then
+        Draw.shape("circle", x, y + 3, 18, 18, C.pink)
+        Draw.shape("circle", x + 2.5, y + 5.5, 13, 13, C.panel)
+        return 18
     end
-    if PS5 and action == "accept" then
+    if ps and action == "accept" then
         return Draw.text(name, x, y - 5, { size = 30, color = C.pink, face = "bold" }) -- a small sign in this font
     end
     return Draw.text(name, x, y, { size = 20, color = C.pink, face = "bold" })
@@ -1251,7 +1553,7 @@ local function hints(a: { { string } })
     local y = Y + H - 40
     for _, h in ipairs(a) do
         local w = button_name(h[1], x, y)
-        local w2 = Draw.text(h[2], x + w + 7, y, { size = 20, color = C.text })
+        local w2 = Draw.text(L(h[2]), x + w + 7, y, { size = 20, color = C.text })
         x += w + w2 + 26
     end
 end
@@ -1264,9 +1566,9 @@ function screen.draw(_self: any, _top: boolean)
     local cat = open_cat
     local title, right, part
     if cat ~= nil then
-        title, right, part = cat.name, string.format("%d / %d", cat.found, cat.total), cat.found / cat.total
+        title, right, part = L(cat.name), string.format("%d / %d", cat.found, cat.total), cat.found / cat.total
     else
-        title = PAGES[page_i].name
+        title = L(PAGES[page_i].name)
         right = if overall ~= nil then string.format("%.1f%%", overall) else "-"
         part = (overall or 0) / 100
     end
@@ -1278,26 +1580,33 @@ function screen.draw(_self: any, _top: boolean)
     if cat == nil then
         local lines = PAGES[page_i].lines
         for i, l in ipairs(lines) do
-            row(i, l.name, l.value or "-", i == line_i, target ~= nil and target.cat.id == l.cat, l.done == true, if l.set ~= nil then nil else l.part or 0, l.pct ~= nil)
+            row(i, L(l.name), L(l.value or "-"), i == line_i, target ~= nil and target.cat.id == l.cat, l.done == true,
+                if l.set ~= nil or l.action ~= nil then nil else l.part or 0, l.pct ~= nil)
         end
         local l = lines[line_i]
-        if l.pct ~= nil then
-            star(X + PAD - 4, foot - 1, 24, C.gold)
+        if news ~= "" and news_age < 12 then
+            Draw.text(news, X + PAD, foot, { size = 20, color = C.teal, wrap = W - PAD * 2 - 52 })
+        else
+            if l.pct ~= nil then
+                star(X + PAD - 4, foot - 1, 24, C.gold)
+            end
+            Draw.text(L(l.hint), X + PAD + 28, foot, { size = 20, color = C.soft, wrap = W - PAD * 2 - 80 })
         end
-        Draw.text(l.hint, X + PAD + 28, foot, { size = 20, color = C.soft, wrap = W - PAD * 2 - 80 })
         local c = by_id[l.cat or ""]
         if c ~= nil then
             if near_line ~= l then
                 near_line, near_text = l, ""
                 local s = nearest(c)
                 if s ~= nil and has_pos then
-                    near_text = "Closest: " .. s.name .. ", " .. where(s)
+                    near_text = F("Closest: %s, %s", s.name, where(s))
                 end
             end
             Draw.text(near_text, X + PAD + 28, Y + H - 76, { size = 20, color = C.text, max_width = W - PAD * 2 - 28 })
         end
         Draw.text(string.format("%d/%d", page_i, #PAGES), X + W - PAD, foot, { size = 20, color = C.soft, align = "right" })
-        if l.set ~= nil then
+        if l.action ~= nil then
+            hints({ { "accept", "Save" }, { "tab_right", "Page" }, { "back", "Close" } })
+        elseif l.set ~= nil then
             hints({ { "accept", "Change" }, { "tab_right", "Page" }, { "back", "Close" } })
         elseif l.page ~= nil then
             hints({ { "accept", "Open" }, { "tab_right", "Page" }, { "back", "Close" } })
@@ -1328,33 +1637,33 @@ function screen.draw(_self: any, _top: boolean)
         end
     end
     if #list == 0 then
-        Draw.text(if filter == 1 then "All found." else "Nothing here yet.", X + PAD, Y + HEAD_H + 20, { size = 25, color = C.soft })
+        Draw.text(L(if filter == 1 then "All found." else "Nothing here yet."), X + PAD, Y + HEAD_H + 20, { size = 25, color = C.soft })
     end
     if #list > SPOT_ROWS then
         local track = SPOT_ROWS * ROW_H
         local h = math.max(30, track * SPOT_ROWS / #list)
         Draw.rect(X + W - 5, Y + HEAD_H + (track - h) * (top_row - 1) / (#list - SPOT_ROWS), 5, h, C.track)
     end
-    Draw.text(string.format("%s %s  %s", Input.name("tab_left") .. " " .. Input.name("tab_right"), FILTERS[filter],
-        if #list > 0 then string.format("%d of %d", spot_i, #list) else ""), X + PAD, Y + H - 80, { size = 20, color = C.soft })
+    Draw.text(string.format("%s %s  %s", Input.name("tab_left") .. " " .. Input.name("tab_right"), L(FILTERS[filter]),
+        if #list > 0 then F("%d of %d", spot_i, #list) else ""), X + PAD, Y + H - 80, { size = 20, color = C.soft })
     if not cat.areas and cat ~= near_cat and placed(cat) then
-        Draw.text(DPAD.left .. (if shade_index("list-" .. cat.id) ~= nil then " Off the map" else " Show on map"), X + W - PAD, Y + H - 80,
+        Draw.text(L(DPAD.left) .. " " .. L(if shade_index("list-" .. cat.id) ~= nil then "Off the map" else "Show on map"), X + W - PAD, Y + H - 80,
             { size = 20, color = C.soft, align = "right" })
     end
     local s = list[spot_i]
     if s ~= nil then
-        local note = s.note or ""
+        local note = L(s.note or (if s.kept then "Where you got it." else ""))
         if s.left ~= nil and not found[s.id] then
-            note ..= " " .. s.left
+            note ..= " " .. L(s.left)
         end
         if s.code ~= nil then
-            note ..= (if note ~= "" then " " else "") .. (if revealed[s.id] then (if string.find(s.code, ",") then "Codes: " else "Code: ") .. s.code else "Press " .. DPAD.right .. " to show the code.")
+            note ..= (if note ~= "" then " " else "") .. (if revealed[s.id] then L(if string.find(s.code, ",") then "Codes: " else "Code: ") .. s.code else F("Press %s to show the code.", L(DPAD.right)))
         end
         if cat == near_cat then
-            note = s.cat.name .. (if note ~= "" then ". " else "") .. note
+            note = L(s.cat.name) .. (if note ~= "" then ". " else "") .. note
         end
         if vague(s) then
-            note = (if cat == near_cat then s.cat.name .. ". " else "") .. "It is somewhere in a circle of " .. set.hint .. " m. Press " .. DPAD.right .. " to show the exact spot."
+            note = (if cat == near_cat then L(s.cat.name) .. ". " else "") .. F("It is somewhere in a circle of %d m. Press %s to show the exact spot.", set.hint, L(DPAD.right))
         end
         if note ~= "" then
             Draw.text(note, X + PAD, foot, { size = 20, color = C.text, wrap = W - PAD * 2 })
@@ -1366,7 +1675,7 @@ function screen.draw(_self: any, _top: boolean)
         return
     end
     if s ~= nil and s.nowhere then
-        hints({ { "alt", if found[s.id] then "Not found" else "Found" }, { "back", "Back" } })
+        hints({ { "accept", if found[s.id] then "Not found" else "Found" }, { "back", "Back" } })
         return
     end
     hints({ { "accept", if going(s) then "Clear" else "Route" },
@@ -1383,27 +1692,195 @@ local GAME_BUTTONS: { [string]: { string } } = {
     DPAD_RIGHT = { "INPUT_SCRIPT_PAD_RIGHT", "INPUT_FRONTEND_RIGHT" },
     DPAD_DOWN = { "INPUT_SCRIPT_PAD_DOWN", "INPUT_FRONTEND_DOWN" },
 }
+-- In a vehicle the game turns its menu controls off, so the D-pad is not "pressed" there.
+-- The raw value of the same controls still moves, and the vehicle's own controls are tried too.
+local VEHICLE_BUTTONS: { [string]: { string } } = {
+    R3 = { "INPUT_VEH_LOOK_BEHIND" },
+    L3 = { "INPUT_VEH_HORN" },
+    -- the D-pad in a vehicle (found in game, build 1.0.2.1)
+    DPAD_UP = { "INPUT_INTERACT_OPTION1" },
+    DPAD_DOWN = { "INPUT_REVEAL_HUD", "INPUT_INTERACT_OPTION2" },
+    DPAD_LEFT = { "INPUT_PLAYER_MENU" },
+    DPAD_RIGHT = { "INPUT_DETONATE" },
+}
+-- Pressed while R3 is held but the second button is not seen: logged once each, to learn the names.
+local PROBE = { "INPUT_VEH_SELECT_NEXT_WEAPON", "INPUT_VEH_SELECT_PREV_WEAPON", "INPUT_VEH_RADIO_WHEEL", "INPUT_VEH_NEXT_RADIO",
+    "INPUT_VEH_PREV_RADIO", "INPUT_VEH_HEADLIGHT", "INPUT_VEH_CIN_CAM", "INPUT_VEH_DUCK", "INPUT_VEH_ROOF", "INPUT_VEH_HORN",
+    "INPUT_VEH_HYDRAULICS_CONTROL_TOGGLE", "INPUT_VEH_TRANSFORM", "INPUT_VEH_SPECIAL", "INPUT_VEH_EXIT", "INPUT_PHONE",
+    "INPUT_CELLPHONE_DOWN", "INPUT_CELLPHONE_UP", "INPUT_SELECT_WEAPON", "INPUT_WEAPON_WHEEL_NEXT", "INPUT_WEAPON_WHEEL_PREV",
+    "INPUT_SELECT_NEXT_WEAPON", "INPUT_SELECT_PREV_WEAPON", "INPUT_CHARACTER_WHEEL", "INPUT_INTERACTION_MENU", "INPUT_DETONATE",
+    "INPUT_CONTEXT", "INPUT_CONTEXT_SECONDARY", "INPUT_FRONTEND_DOWN", "INPUT_SCRIPT_PAD_DOWN" , "INPUT_VEH_ACCELERATE", "INPUT_VEH_BRAKE", "INPUT_VEH_HANDBRAKE", "INPUT_VEH_LOOK_LEFT", "INPUT_VEH_LOOK_RIGHT",
+    "INPUT_VEH_AIM", "INPUT_VEH_ATTACK", "INPUT_VEH_ATTACK2", "INPUT_VEH_PASSENGER_AIM", "INPUT_VEH_PASSENGER_ATTACK", "INPUT_VEH_DROP_PROJECTILE",
+    "INPUT_VEH_GRAPPLING_HOOK", "INPUT_VEH_SHUFFLE", "INPUT_VEH_PUSHBIKE_SPRINT", "INPUT_VEH_SUB_ASCEND", "INPUT_VEH_SUB_DESCEND",
+    "INPUT_VEH_FLY_UNDERCARRIAGE", "INPUT_VEH_FLY_COUNTER", "INPUT_VEH_CAR_JUMP", "INPUT_VEH_ROCKET_BOOST", "INPUT_VEH_PARACHUTE",
+    "INPUT_VEH_BIKE_WINGS", "INPUT_VEH_TRACTION_TOGGLE", "INPUT_VEH_MOUSE_CONTROL_OVERRIDE", "INPUT_VEH_SLOWMO_UP_ONLY",
+    "INPUT_VEH_HOTWIRE_LEFT", "INPUT_VEH_HOTWIRE_RIGHT", "INPUT_VEH_STUNT_UD", "INPUT_VEH_CINEMATIC_UP_ONLY", "INPUT_VEH_CINEMATIC_DOWN_ONLY",
+    "INPUT_VEH_SPECIAL_ABILITY_FRANKLIN", "INPUT_VEH_LOOK_BEHIND", "INPUT_LOOK_BEHIND", "INPUT_SCRIPT_RS", "INPUT_FRONTEND_RS",
+    "INPUT_SCRIPT_PAD_UP", "INPUT_SCRIPT_PAD_LEFT", "INPUT_SCRIPT_PAD_RIGHT", "INPUT_FRONTEND_UP", "INPUT_FRONTEND_LEFT", "INPUT_FRONTEND_RIGHT",
+    "INPUT_FRONTEND_ACCEPT", "INPUT_FRONTEND_CANCEL", "INPUT_FRONTEND_X", "INPUT_FRONTEND_Y", "INPUT_FRONTEND_PAUSE", "INPUT_FRONTEND_SELECT",
+    "INPUT_SCRIPT_RUP", "INPUT_SCRIPT_RDOWN", "INPUT_SCRIPT_RLEFT", "INPUT_SCRIPT_RRIGHT", "INPUT_SCRIPT_LB", "INPUT_SCRIPT_RB", "INPUT_SCRIPT_SELECT",
+    "INPUT_MAP_POI", "INPUT_MULTIPLAYER_INFO", "INPUT_SPECIAL_ABILITY", "INPUT_RADIO_WHEEL", "INPUT_ENTER", "INPUT_COVER", "INPUT_RELOAD" }
+local VISE_NAME: { [string]: string } = { R3 = "RS", L3 = "LS" } -- what VISE calls the stick buttons
 local said: { [string]: boolean } = {}
+local function pressed(name: string): boolean
+    local ok, on = pcall(Draw.native_call, "PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, vise.joaat(name))
+    if ok and on == true then
+        return true
+    end
+    local ok2, v = pcall(Draw.native_call, "PAD::GET_CONTROL_UNBOUND_NORMAL", "i32,u32->f32", 0, vise.joaat(name))
+    return ok2 and type(v) == "number" and math.abs(v) > 0.5
+end
 local function held(button: string): boolean
-    for _, name in ipairs(GAME_BUTTONS[button] or {}) do
-        local ok, on = pcall(Draw.native_call, "PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, vise.joaat(name))
-        if ok and on == true then
-            if not said[name] then
-                said[name] = true
-                log(button .. " is read as " .. name)
+    for _, list in ipairs({ GAME_BUTTONS[button] or {}, VEHICLE_BUTTONS[button] or {} }) do
+        for _, name in ipairs(list) do
+            if pressed(name) then
+                if not said[name] then
+                    said[name] = true
+                    log(button .. " is read as " .. name)
+                end
+                return true
             end
-            return true
         end
     end
-    return vise.input.pad_is_down(button :: any)
+    return vise.input.pad_is_down((VISE_NAME[button] or button) :: any)
+end
+local function probe()
+    for _, name in ipairs(PROBE) do
+        if not said["probe " .. name] and pressed(name) then
+            said["probe " .. name] = true
+            log("with the stick held, the game also sees " .. name)
+        end
+    end
+end
+
+-- In a vehicle the game passes the D-pad on under other names (found in game, build 1.0.2.1). The menu
+-- reads one name of each button and switches the others off; on foot it switches off all but walking.
+local CAR_READ: { [string]: string } = { up = "INPUT_INTERACT_OPTION1", down = "INPUT_REVEAL_HUD",
+    right = "INPUT_DETONATE", left = "INPUT_PLAYER_MENU", tab_left = "INPUT_VEH_ATTACK", tab_right = "INPUT_VEH_AIM",
+    extra = "INPUT_LOOT" }
+local CAR_BLOCK = { "INPUT_INTERACT_OPTION2", "INPUT_VEH_ROOF", "INPUT_VEH_GRAPPLING_HOOK", "INPUT_QUICK_USE_ITEM",
+    "INPUT_VEH_SHUFFLE", "INPUT_VEH_DROP_PROJECTILE", "INPUT_PICKUP",
+    "INPUT_VEH_HEADLIGHT", "INPUT_CONTEXT", "INPUT_TALK", "INPUT_VEH_PASSENGER_AIM", "INPUT_VEH_PASSENGER_ATTACK" }
+local FOOT_BLOCK = { "INPUT_TOGGLE_HOLSTER", "INPUT_OPEN_WHEEL_MENU", "INPUT_OPEN_SATCHEL_MENU", "INPUT_SELECT_WEAPON",
+    "INPUT_SELECT_NEXT_WEAPON", "INPUT_SELECT_PREV_WEAPON", "INPUT_WEAPON_WHEEL_NEXT", "INPUT_WEAPON_WHEEL_PREV",
+    "INPUT_WEAPON_SPECIAL", "INPUT_WEAPON_SPECIAL_TWO", "INPUT_ATTACK", "INPUT_ATTACK2", "INPUT_AIM", "INPUT_MELEE_ATTACK",
+    "INPUT_MELEE_ATTACK_LIGHT", "INPUT_MELEE_ATTACK_HEAVY", "INPUT_MELEE_ATTACK_ALTERNATE", "INPUT_MELEE_BLOCK", "INPUT_JUMP",
+    "INPUT_SPRINT", "INPUT_DUCK", "INPUT_DIVE", "INPUT_COVER", "INPUT_RELOAD", "INPUT_ENTER", "INPUT_CONTEXT",
+    "INPUT_CONTEXT_SECONDARY", "INPUT_TALK", "INPUT_PHONE", "INPUT_DETONATE", "INPUT_THROW_GRENADE", "INPUT_INTERACTION_MENU",
+    "INPUT_CHARACTER_WHEEL", "INPUT_SPECIAL_ABILITY", "INPUT_LOOK_BEHIND", "INPUT_HUD_SPECIAL", "INPUT_MAP_POI",
+    "INPUT_INTERACT_LOCKON", "INPUT_INTERACT_OPTION1", "INPUT_INTERACT_OPTION2", "INPUT_LOOT", "INPUT_PICKUP",
+    "INPUT_QUICK_USE_ITEM", "INPUT_REVEAL_HUD", "INPUT_PLAYER_MENU", "INPUT_EMOTE_ACTION", "INPUT_EMOTE_GREET", "INPUT_WHISTLE",
+    "INPUT_CAMERA_SWITCH", "INPUT_SWITCH_SHOULDER", "INPUT_NEXT_CAMERA", "INPUT_PHOTO_MODE" }
+local driving = false
+-- No shooting and no weapon taken out while the menu is open (the game also acts on buttons by names we
+-- do not know). Weapon selection goes back on when the menu closes.
+local weapons_held, weapons_said = false, false
+local function hold_weapons(on: boolean)
+    local ok_p, player = pcall(Draw.native_call, "PLAYER::PLAYER_ID", "->i32")
+    if on and not driving and ok_p and type(player) == "number" then -- in a vehicle L1 is read, and the game would not let it through
+        pcall(Draw.native_call, "PLAYER::DISABLE_PLAYER_FIRING", "i32,b->", player, true)
+    end
+    if on == weapons_held then
+        return
+    end
+    weapons_held = on
+    local ok, ped = pcall(Draw.native_call, "PLAYER::PLAYER_PED_ID", "->h")
+    if not ok then
+        return
+    end
+    local done = pcall(Draw.native_call, if on then "WEAPON::_DISABLE_WEAPON_SELECTION_FOR_PED" else "WEAPON::_ENABLE_WEAPON_SELECTION_FOR_PED", "h->", ped)
+    if not weapons_said then
+        weapons_said = true
+        local ok2, now = pcall(Draw.native_call, "WEAPON::_IS_WEAPON_SELECTION_DISABLED_FOR_PED", "h->b", ped)
+        log(string.format("weapons held while the menu is open: call %s, the game says %s", tostring(done), if ok2 then tostring(now) else "?"))
+    end
+end
+local function block_list(list: { string })
+    for _, name in ipairs(list) do
+        pcall(Draw.native_call, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, vise.joaat(name), false)
+    end
+end
+-- The kit hands its readers and its switch-off over once, on its first tick with the game: add to both.
+do
+    local hand_over = Input.use_game_controls
+    Input.use_game_controls = function(held: { [string]: () -> boolean }, block: (() -> ())?)
+        for action, name in pairs(CAR_READ) do
+            local own = held[action]
+            if own ~= nil then
+                local both = function(): boolean
+                    if own() then
+                        return true
+                    end
+                    if not driving then
+                        return false
+                    end
+                    local on = pressed(name)
+                    if on and not said["car " .. action] then
+                        said["car " .. action] = true
+                        log("in a vehicle, " .. action .. " is read as " .. name)
+                    end
+                    return on
+                end
+                held[action] = both
+                for raw, a in pairs({ DPAD_UP = "up", DPAD_DOWN = "down", DPAD_LEFT = "left", DPAD_RIGHT = "right" }) do
+                    if a == action then
+                        held["raw:" .. raw] = both
+                    end
+                end
+            end
+        end
+        log("controls: the D-pad in vehicles and the on-foot switch-off are in")
+        hand_over(held, function()
+            if block ~= nil then
+                block()
+            end
+            block_list(if driving then CAR_BLOCK else FOOT_BLOCK)
+            hold_weapons(true)
+            if driving then -- R3 reaches the game as "look behind" there: the shortcut must still close the menu
+                pcall(Draw.native_call, "PAD::ENABLE_CONTROL_ACTION", "i32,u32,b->", 0, vise.joaat("INPUT_LOOK_BEHIND"), true)
+            end
+        end)
+    end
 end
 
 local combo_was = false
-local function pad_shortcut()
+-- A handle is a 16-byte string in VISE (a number in the PS5 version); all zero means none.
+local function real_handle(h: any): boolean
+    if type(h) == "number" then
+        return h > 0
+    end
+    return type(h) == "string" and #h == 16 and h ~= string.rep("\0", 16)
+end
+local function in_vehicle(): boolean
+    local ok, ped = pcall(vise.native.call, "PLAYER::PLAYER_PED_ID", "->h")
+    if not ok or not real_handle(ped) then
+        return false
+    end
+    local ok2, veh = pcall(vise.native.call, "PED::GET_VEHICLE_PED_IS_USING", "h,b->h", ped, false)
+    if not ok2 and not said["car check"] then
+        said["car check"] = true
+        log("the vehicle check failed: " .. tostring(veh))
+    end
+    return ok2 and real_handle(veh)
+end
+local drive_check = 0
+local function pad_shortcut(dt: number)
+    drive_check -= dt
+    if drive_check <= 0 then
+        drive_check = 0.5
+        local now = in_vehicle()
+        if now ~= driving then
+            driving = now
+            log(if now then "in a vehicle" .. (if (vise.input :: any).pad_connected ~= nil and (vise.input :: any).pad_connected() then ", the controller is seen by VISE" else ", VISE sees no controller") else "on foot")
+        end
+    end
     local down = true
-    for _, b in ipairs(PADS[set.pad]) do
+    for i, b in ipairs(PADS[set.pad]) do
         if not held(b) then
             down = false
+            if i > 1 then
+                probe()
+            end
             break
         end
     end
@@ -1417,9 +1894,10 @@ end
 -- The tick --------------------------------------------------------------------------------
 
 local check, shade_check = 0, 0
+local was_open = false
 vise.on_tick(function(dt: number)
     if vise.native.available() then
-        pad_shortcut()
+        pad_shortcut(dt)
     end
     UI.tick(dt)
     if not PS5 and Input.combo("completionist-" .. set.key, set.key, nil) then
@@ -1446,7 +1924,15 @@ vise.on_tick(function(dt: number)
     end
     if screen.is_open then
         read_pages()
+        if not was_open then
+            since_last()
+        end
     end
+    if not screen.is_open and weapons_held then
+        hold_weapons(false)
+    end
+    was_open = screen.is_open
+    take_imports()
     local t = target
     if t ~= nil then
         target_age += 1
@@ -1456,10 +1942,10 @@ vise.on_tick(function(dt: number)
             if tour ~= nil and tour.stops[tour.i] == t then
                 tour.there = true
             end
-            UI.notify(if t.areas ~= nil then "It lives around here." .. (if t.note ~= nil then " " .. t.note else "")
-                elseif vague(t) then "It is somewhere around here. Look for it."
-                elseif t.code ~= nil then "It needs a code. The menu can show it."
-                elseif t.note ~= nil then t.note else t.name .. " is right here.", { title = t.name })
+            UI.notify(if t.areas ~= nil then L("It lives around here.") .. (if t.note ~= nil then " " .. L(t.note) else "")
+                elseif vague(t) then L("It is somewhere around here. Look for it.")
+                elseif t.code ~= nil then L("It needs a code. The menu can show it.")
+                elseif t.note ~= nil then L(t.note) else F("%s is right here.", t.name), { title = t.name })
         elseif target_age == 4 then
             log("the game shows the destination: " .. tostring(at_target()))
         elseif target_age > 4 and not at_target() then

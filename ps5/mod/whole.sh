@@ -6,9 +6,9 @@ g++ -O1 -g -std=c++17 -DWHOLE -Wall -o "$b/whole" sim.cpp -rdynamic -lm -lpthrea
 gcc -O1 -g -DHOST_TEST -Wall -o "$b/host" loader.c image.S
 gcc -O1 -g -DHOST_TEST -DOTHER -Wall -o "$b/host_other" loader.c image.S
 python3 - <<'P' # an older version: the same size, other scripts
-d = open("build/ps5/load.bin", "rb").read(); a = b"somewhere around here"
+d = open("build/ps5/load.bin", "rb").read(); a = b"could not save the found list"
 assert d.count(a) == 1
-open("build/ps5/old.bin", "wb").write(d.replace(a, b"Somewhere around here"))
+open("build/ps5/old.bin", "wb").write(d.replace(a, b"Could not save the found list"))
 P
 gcc -O1 -g -DHOST_TEST -DOLD -Wall -o "$b/host_old" loader.c image.S
 export NATIVES=$here/natives.txt
