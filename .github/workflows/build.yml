@@ -70,4 +70,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" dist/* THIRD_PARTY_NOTICES.txt --draft --verify-tag --title "CompletionistVI $TAG" --notes-file CHANGELOG.md
+        run: |
+          python3 tools/release_notes.py "$TAG" > notes.md
+          gh release create "$TAG" dist/* THIRD_PARTY_NOTICES.txt --draft --verify-tag --title "CompletionistVI $TAG" --notes-file notes.md

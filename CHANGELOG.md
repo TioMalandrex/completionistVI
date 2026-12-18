@@ -1,4 +1,4 @@
-# v1.2.0
+## v1.2.0
 
 - **Your progress on the map:** in a list, press L1 / R1 (Q / E) until it says All, then press left. Every spot of it shows on the game's map: the ones still to find have a circle, the found ones do not. On PS5 the found ones are also small and faded.
 - **Names on the map:** every pin says what it is, with "(Found)" after what you have found.
