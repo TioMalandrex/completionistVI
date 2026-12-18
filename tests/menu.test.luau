@@ -307,7 +307,7 @@ T.test("the report goes to the log", function()
     T.logged("settings: lang es")
     tap("DOWN")
     tap("RETURN") -- Report a Problem
-    T.logged("report: CompletionistVI 1.1.0 on PC")
+    T.logged("report: CompletionistVI 1.2.0 on PC")
     tap("UP")
     tap("RIGHT")
     tap("RIGHT") -- back to English
@@ -334,6 +334,160 @@ T.test("the menu tells what went up since it was last opened", function()
     tap("F4")
 end)
 
+T.test("a vehicle can be ticked by hand", function()
+    tap("F4")
+    T.wait(500)
+    tap("BACKSPACE") -- Extras, the list from the test before
+    tap("Q") -- Stunts
+    tap("Q") -- Discovery
+    tap("RETURN") -- Vehicles: all found since the test with the studied animals
+    tap("E")
+    tap("E") -- All
+    local off, on = T.log_count("by hand, not found: m-"), T.log_count("by hand, found: m-")
+    tap("RETURN") -- no place to go to, so accept ticks
+    T.equal(T.log_count("by hand, not found: m-"), off + 1)
+    tap("RETURN")
+    T.equal(T.log_count("by hand, found: m-"), on + 1)
+    tap("Q")
+    tap("Q") -- To find
+    tap("F4")
+end)
+
+T.test("a whole list goes on the map, and only what changes is drawn again", function()
+    local ADD, GONE = "MAP::BLIP_ADD_FOR_RADIUS", "MAP::REMOVE_BLIP"
+    T.fake(ADD, "i32", 77)
+    T.fake("MAP::GET_BLIP_COORDS", "v3", 5, 5, 0)
+    tap("F4") -- the list from the test before is still open
+    T.wait(500)
+    tap("BACKSPACE") -- Discovery
+    tap("E") -- Stunts
+    tap("DOWN")
+    tap("RETURN") -- Stunt Jumps
+    tap("SPACE") -- one is found
+    tap("LEFT") -- To find: the closest 24
+    T.logged("list-jump: 24 of 24 areas on the map")
+    tap("E") -- Found
+    tap("LEFT")
+    T.wait(500)
+    T.logged("list-jump: the whole list, 1 of 1 on the map, 1 found")
+    tap("E") -- All
+    tap("LEFT")
+    T.wait(1000)
+    T.logged("list-jump: the whole list, 130 of 130 on the map, 1 found")
+    tap("SPACE") -- not found after all: only its pin is drawn again
+    T.wait(14000)
+    T.equal(T.log_count("drawn again, found: false"), 1)
+    tap("SPACE") -- and found again
+    T.wait(14000)
+    T.equal(T.log_count("list-jump: the whole list, 130"), 1) -- not all of them again
+    T.equal(T.log_count("drawn again, found: true"), 1)
+    T.equal(T.log_count("drawn again"), 2)
+    tap("LEFT") -- off the map
+    T.wait(1000)
+    T.logged("list-jump: off the map")
+    T.equal(#T.calls(GONE), 64)
+    local on, off = T.log_count("list-jump: the whole list, 130"), T.log_count("list-jump: off the map")
+    T.hold("LEFT") -- held for long: still once
+    T.wait(1500)
+    T.release("LEFT")
+    T.wait(1000)
+    T.equal(T.log_count("list-jump: the whole list, 130"), on + 1)
+    T.equal(T.log_count("list-jump: off the map"), off)
+    tap("LEFT")
+    T.equal(T.log_count("list-jump: off the map"), off + 1)
+end)
+
+T.test("a pin has the icon of its list, grey when found, and a name", function()
+    local PINS = require("completionist_pins")
+    local ICONS = require("completionist_icons")
+    local count = 0
+    for list, icon in pairs(ICONS) do
+        count += if list == "frame" then 0 else 1
+        T.equal(#icon, if list == "frame" then 64 * 64 else 48 * 48 / 3, list)
+    end
+    T.equal(count, 52)
+    local styles, texts, released = {}, {}, 0
+    PINS.api = {
+        direct = function()
+            return false
+        end,
+        sprite = function(name: string, o: any)
+            T.equal(#o.rgba, o.width * o.height * 4)
+            return if string.find(name, "_found", 1, true) then 2 else 1
+        end,
+        style = function(name: string, o: any)
+            table.insert(styles, name)
+            return 500 + o.sprite
+        end,
+        text = function(words: string)
+            table.insert(texts, words)
+            return 900 + #texts
+        end,
+        release = function()
+            released += 1
+        end,
+    }
+    local pink, grey = PINS.picture(ICONS.card, false), PINS.picture(ICONS.card, true)
+    local at = (32 * 64 + 5) * 4 -- left of the icon, inside the edge
+    T.equal(table.concat({ string.byte(pink, at + 1, at + 4) }, " "), "255 121 210 255")
+    T.equal(table.concat({ string.byte(grey, at + 1, at + 4) }, " "), "160 160 168 255")
+    T.equal(string.byte(pink, 4), 0) -- round corners
+    T.fake("MAP::BLIP_ADD_FOR_RADIUS", "i32", 41)
+    PINS.add("card", "Julian Cruz", false, 1, 2, 3, 30)
+    T.fake("MAP::BLIP_ADD_FOR_RADIUS", "i32", 42)
+    PINS.add("card", "Kandi (Found)", true, 1, 2, 3, 30)
+    PINS.add("card", "Kandi (Found)", true, 1, 2, 3, 30)
+    T.equal(table.concat(styles, " "), "completionist_card completionist_card_found") -- each made once
+    T.equal(table.concat(texts, ", "), "Julian Cruz, Kandi (Found), Kandi (Found)")
+    local calls = T.calls("MAP::BLIP_ADD_FOR_RADIUS", "u32")
+    T.equal(calls[#calls - 2][1], 501)
+    T.equal(calls[#calls][1], 502)
+    local named = T.calls("MAP::_BLIP_SET_TEXT_BY_HASH", "i32,u32")
+    T.equal(named[#named][1], 42)
+    T.equal(named[#named][2], 903)
+    T.equal(released, 1) -- the game gave the same id again
+    PINS.remove(41)
+    PINS.remove(42)
+    T.equal(released, 3)
+end)
+
+T.test("no icons of our own: the found pins are faded", function()
+    local PINS = require("completionist_pins")
+    local api = PINS.api
+    PINS.api = {
+        direct = function()
+            return true
+        end,
+        sprite = function()
+            error("not here")
+        end,
+    }
+    PINS.again()
+    T.fake("MAP::BLIP_ADD_MODIFIER", "b", true)
+    T.fake("MAP::BLIP_ADD_FOR_RADIUS", "i32", 51)
+    PINS.add("nothing", "Kandi", false, 1, 2, 3, 30)
+    local before = #T.calls("MAP::BLIP_ADD_MODIFIER", "i32,u32")
+    T.fake("MAP::BLIP_ADD_FOR_RADIUS", "i32", 52)
+    PINS.add("nothing", "Kandi (Found)", true, 1, 2, 3, 30)
+    local calls = T.calls("MAP::BLIP_ADD_MODIFIER", "i32,u32")
+    T.equal(#calls, before + 1)
+    T.equal(calls[#calls][1], 52)
+    T.equal(calls[#calls][2], 0x3E96B5A9)
+    PINS.api = api
+end)
+
+T.test("a full map: what does not fit is told once", function()
+    local before = T.log_count("the whole list, 0 of 130")
+    T.fake("MAP::BLIP_ADD_FOR_RADIUS", "i32", 0)
+    tap("LEFT")
+    T.wait(1000)
+    T.equal(T.log_count("the whole list, 0 of 130"), before + 1)
+    tap("LEFT")
+    tap("E") -- To find
+    tap("BACKSPACE")
+    tap("F4")
+end)
+
 T.test("the pad shortcut works in a vehicle, where the game's menu controls are off", function()
     T.fake("PAD::GET_CONTROL_UNBOUND_NORMAL", "f32", 1.0)
     T.wait(250)
@@ -353,16 +507,4 @@ T.test("getting in and out of a vehicle is noticed", function()
     T.fake("PED::GET_VEHICLE_PED_IS_USING", "h", 0)
     T.wait(1000)
     T.logged("on foot")
-end)
-
-T.test("a vehicle can be ticked by hand", function()
-    tap("F4")
-    T.wait(500)
-    tap("Q") -- Stunts
-    tap("Q") -- Discovery
-    tap("RETURN") -- Vehicles
-    tap("RETURN") -- no place to go to, so accept ticks it
-    T.wait(200)
-    T.logged("by hand, found: ")
-    tap("F4")
 end)

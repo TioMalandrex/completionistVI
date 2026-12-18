@@ -46,6 +46,20 @@ want low "settings: hint 150"; want low "look: 1 of 1 areas"; want low "destinat
 want low "destination f--1151--592 (-1151.5, -591.5)"; no low "refused|hud failed"
 echo "ok   low: an area first, the exact spot when asked"
 
+# The biggest list, all of it on the map: drawn over some ticks, and the menu goes on.
+python3 tour.py 60 open +40 r1 +10 r1 +10 down +8 accept +20 alt +10 r1 +10 r1 +10 left +60 left +60 > "$b/map.txt"
+rm -f "$b/save.json"
+ME=-820,-555 bash sim.sh "$b/map.txt" map-pieces.txt > "$b/log.txt" 2>&1 || bad map
+want map "list-card: the whole list, 480 of 480 on the map, 1 found"; want map "list-card: off the map"; want map ": faded 3e96b5a9"; want map " (Found)"; grep -qE "^pin [0-9]+: Lexi Campbell \(Gold\)" "$b/log.txt" || bad "map: no names"; no map "refused|hud failed|update failed|the mod failed"
+echo "ok   map: a whole list goes on the map and off again"
+
+# The mod goes while a whole list is on the map: no pin may stay, whichever of the game's scripts made it.
+RAW=1 python3 tour.py 60 open +40 r1 +10 r1 +10 down +8 accept +20 alt +10 r1 +10 r1 +10 left*50 +90 "~up" +10 "~left*20" +30 > "$b/stay.txt"
+CAR=1 bash sim.sh "$b/stay.txt" stay-pieces.txt > "$b/log.txt" 2>&1 || bad stay
+want stay "pins before the stop: 480"; no stay "off the map"; want stay "pins after the stop: 0"; want stay ", 0 bytes after the stop"
+want stay "in a vehicle"; want stay "weapons held while the menu is open: call true"; no stay "not_found|the mod failed|some pins stay"
+echo "ok   stay: no pins left behind, and the vehicle is seen"
+
 # On a vehicle the game's controls leave the D-pad out: the same buttons from the system do the same.
 RAW=1 python3 tour.py $low > "$b/raw.txt"
 cp "$b/low-pieces.txt" "$b/low-was.txt"; rm -f "$b/save.json"
@@ -78,6 +92,9 @@ sheet = b"".join(runs[i + 1:i + 2] * (runs[i] + 1) for i in range(0, len(runs), 
 assert sheet == open(b + "/texture.bin", "rb").read(), "the letter sheet changed on the way"
 P
 echo "ok   normal: the same picture, the same save file, the right letter sheet"
+python3 tour.py 400 open +40 r1 +10 r1 +10 down +8 accept +20 alt +10 r1 +10 r1 +10 left +60 left +60 > "$b/pins.txt" # the mod is in by then
+ME=-820,-555 run pins "" "$b/pins.txt"; want pins ": Lexi Campbell (Gold)"; want pins ": faded 3e96b5a9"; want pins " (Found)"; want pins "480 of 480 on the map, 1 found"
+echo "ok   pins: names from the real image"
 run keep "$b/first.json"; want keep "the mod is in"; cmp "$b/first.json" "$b/data/completionist.json" || bad keep; echo "ok   keep: a saved file is read and stays as it is"
 rm -rf "$b/data"; mkdir "$b/data"; cp "$b/first.json" "$b/data/completionist.json" # a PC's ticks, put there as import.json
 printf '{"settings":{"key":"F4"},"ticked":"imp-one\\nimp-two"}' > "$b/data/import.json"

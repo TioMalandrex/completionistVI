@@ -127,11 +127,21 @@ static bool word(const char *&s, char *out) {
     return n > 0;
 }
 
+// Text of our own for the game ("text" in a signature; MAP::_BLIP_SET_TEXT takes it). The game wants one of its script's
+// text objects: at 0x18 it has another object, whose ninth function gives the characters. The game copies them.
+struct speaker { const void *const *functions; const char *says; };
+struct text_object { uint64_t unused[3]; speaker *by; };
+static const char *speak(speaker *s, int) { return s->says; }
+
 static int l_call(lua_State *L) {
     const char *name = luaL_checkstring(L, 1), *sig = luaL_checkstring(L, 2);
     const struct native *fn = resolve(name);
     if (!fn) luaL_error(L, "%s", "not_found");
     uint64_t args[40] = {0}, result[8] = {0};
+    const void *functions[16];
+    for (const void *&f : functions) f = (const void *)speak;
+    speaker by = {functions, ""};
+    text_object text = {{0}, &by};
     int slot = 0, arg = 3;
     char w[16];
     const char *s = sig;
@@ -160,6 +170,9 @@ static int l_call(lua_State *L) {
             slot += 2;
         } else if (!strcmp(w, "str") || !strcmp(w, "string")) {
             args[slot++] = (uint64_t)luaL_checkstring(L, arg++);
+        } else if (!strcmp(w, "text")) {
+            by.says = luaL_checkstring(L, arg++);
+            args[slot++] = (uint64_t)&text;
         } else if (!strcmp(w, "buf") || !strcmp(w, "buffer")) {
             size_t n;
             args[slot++] = (uint64_t)luaL_checkbuffer(L, arg++, &n);
@@ -237,7 +250,8 @@ static int l_pad(lua_State *L) {
         else if (pad >= 0 && !(data[0] >> 31)) held = data[0]; // the top bit: the system has the controller
     }
     lua_pushunsigned(L, held);
-    return 1;
+    lua_pushboolean(L, pad >= 0); // is there one to read?
+    return 2;
 }
 static int l_has_atlas(lua_State *L) { lua_pushboolean(L, draw_ready()); return 1; }
 static int l_saved(lua_State *L) { lua_pushlstring(L, save_room(), shared.save_len <= SAVE_SIZE ? shared.save_len : 0); return 1; }
@@ -352,7 +366,7 @@ static bool start() {
     return true;
 }
 
-static uint64_t last, after_collect;
+static uint64_t last, after_collect, stopping;
 static void tick_body(void *) {
     uint64_t begin = now_us();
     if (shared.state == STATE_ROOM) {
@@ -368,7 +382,13 @@ static void tick_body(void *) {
     deadline = begin + 1000000;
     if (shared.stop) {
         lua_getref(L, unload_ref);
-        if (lua_pcall(L, 0, 0, 0)) failed("stopping");
+        if (!stopping) stopping = begin;
+        if (lua_pcall(L, 0, 1, 0)) failed("stopping");
+        else if (!lua_toboolean(L, -1)) { // some pins need another of the game's scripts
+            lua_pop(L, 1);
+            if (begin - stopping < 3000000) return;
+            say("some pins stay on the map");
+        }
         lua_close(L);
         L = nullptr;
         shared.state = STATE_UNLOADED;
@@ -419,7 +439,7 @@ extern "C" __attribute__((used)) void mod_tick() {
         if (shared.arena) shared.load = (uint64_t)get_room(shared.load_size);
         if (shared.load) shared.state = STATE_ROOM;
         else { say("the game has no memory left for it"); shared.state = STATE_FAILED; }
-    } else if (((shared.state == STATE_ROOM && shared.go) || shared.state == STATE_RUNNING) && new_frame()) {
+    } else if (((shared.state == STATE_ROOM && shared.go) || shared.state == STATE_RUNNING) && (new_frame() || (shared.stop && shared.state == STATE_RUNNING))) { // stopping: under every script
         on_stack(tick_body, nullptr, stack_room() + STACK_SIZE);
         if (shared.load && shared.state != STATE_ROOM) { // loaded, one way or the other
             give_room((void *)shared.load);

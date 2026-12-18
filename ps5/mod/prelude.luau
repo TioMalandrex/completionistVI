@@ -215,6 +215,7 @@ vise = {
         end,
     },
     gameui = {
+        own_text = true, -- "text" in a signature works
         picture_load = function(file)
             if string.find(file, "ui_kit_atlas", 1, true) and host.has_atlas() then
                 return ATLAS
@@ -229,6 +230,10 @@ vise = {
         pad_is_down = function(b)
             pad_now = pad_now or host.pad()
             return bit32.btest(pad_now, PAD[b] or 0)
+        end,
+        pad_connected = function()
+            local _, there = host.pad()
+            return there
         end,
         pad_axis = function()
             return 0
@@ -263,6 +268,7 @@ vise = {
 }
 
 local faults = 0
+local rest = {} -- what the mod still has to do before it goes
 return function(dt)
     pad_now = nil
     for _, f in ipairs(ticks) do
@@ -277,8 +283,19 @@ return function(dt)
             end
         end
     end
-end, function()
+end, function() -- again and again, until it says true
     for i = #unloads, 1, -1 do
-        pcall(unloads[i], "removed")
+        local ok, more = pcall(unloads[i], "removed")
+        table.remove(unloads, i)
+        if ok and type(more) == "function" then
+            table.insert(rest, more)
+        end
     end
+    for i = #rest, 1, -1 do
+        local ok, done = pcall(rest[i])
+        if not ok or done then
+            table.remove(rest, i)
+        end
+    end
+    return #rest == 0
 end

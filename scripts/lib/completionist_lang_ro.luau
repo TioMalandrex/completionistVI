@@ -123,8 +123,8 @@ return {
         "Un tur te duce pe la cele mai apropiate locuri de un fel, unul după altul. Atâtea opriri are.",
     ["5 stops"] = "5 opriri", ["10 stops"] = "10 opriri", ["15 stops"] = "15 opriri", ["20 stops"] = "20 de opriri",
     ["Spots on the Map"] = "Locuri pe hartă",
-    ["\"Show on map\" in a list draws circles on the game's map. This is how many, the closest first."] =
-        "\"Arată pe hartă\" dintr-o listă desenează cercuri pe harta jocului. Atâtea, cele mai apropiate primele.",
+    ["\"Show on map\" in a list draws its spots on the game's map. This is how many of those still to find, the closest first. Found and All show every one."] =
+        "\"Arată pe hartă\" desenează locurile unei liste pe harta jocului. Atâtea din cele de găsit, cele mai apropiate primele. La Găsit și Toate apar toate.",
     ["12 spots"] = "12 locuri", ["24 spots"] = "24 de locuri", ["48 spots"] = "48 de locuri",
     ["Circle Size"] = "Mărimea cercului",
     ["How far the circles of tours and \"Show on map\" reach around a spot. The hint area has its own size."] =
@@ -139,7 +139,7 @@ return {
     -- buttons and the lists
     ["Open"] = "Deschide", ["Change"] = "Schimbă", ["Page"] = "Pagină", ["Close"] = "Închide", ["Nearest"] = "Cel mai aproape", ["Clear"] = "Anulează",
     ["Tour"] = "Tur", ["Route"] = "Traseu", ["Found"] = "Găsit", ["Not found"] = "Negăsit", ["Back"] = "Înapoi",
-    ["Show areas"] = "Arată zonele", ["Hide areas"] = "Ascunde zonele", ["Show on map"] = "Arată pe hartă", ["Off the map"] = "Scoate de pe hartă",
+    ["Show areas"] = "Arată zonele", ["Hide areas"] = "Ascunde zonele", ["Show on map"] = "Arată pe hartă", ["On the map"] = "Pe hartă", ["Remove"] = "Scoate",
     ["To find"] = "De găsit", ["All"] = "Toate", ["All found."] = "Totul a fost găsit.", ["Nothing here yet."] = "Încă nimic aici.",
     ["%d of %d"] = "%d din %d", ["Left:"] = "Stânga:", ["right"] = "dreapta", ["Done"] = "Gata",
     ["Everything Is Done"] = "Totul e gata", ["Nothing left that counts for 100%."] = "Nu mai e nimic care contează pentru 100%.",
@@ -160,4 +160,10 @@ return {
     ["%d ticks were brought over from your other copy of the mod."] = "Au fost aduse %d bifări din cealaltă copie a modului.",
     ["Where you got it."] = "Unde l-ai luat.",
     ["Ticked in this list. The count on the page is the game's own: it goes up when the game ticks it."] = "Bifat în această listă. Numărul de pe pagină este al jocului: crește când îl bifează jocul.",
+    ["%d of %d found. The found ones are grey."] =
+        "%d din %d găsite. Cele găsite sunt gri.",
+    ["%d of %d found. The found ones are small and faded."] =
+        "%d din %d găsite. Cele găsite sunt mici și șterse.",
+    ["The game's map only took %d of %d."] =
+        "Pe harta jocului au încăput doar %d din %d.",
 }

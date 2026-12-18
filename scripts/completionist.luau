@@ -13,11 +13,12 @@ local ACTIVITIES = require("completionist_activities")
 local MORE = require("completionist_more")
 local ANIMALS = require("completionist_animals")
 local LISTS = require("completionist_lists")
+local PINS: any = require("completionist_pins")
 local PAGES: { any } = require("completionist_lines")
 local Draw, Input = UI.draw, UI.input
 
 local ARRIVE = 12 -- metres
-local VERSION = "1.1.0"
+local VERSION = "1.2.0"
 
 -- Other languages -------------------------------------------------------------------
 -- Letters the menu's font lacks are written plainly (the font has é, ñ, ü but not á, ș, ț...).
@@ -96,7 +97,7 @@ local SETTINGS: { any } = {
         { false, "Off", "When you find the spot you were sent to, the route ends. You pick the next one yourself." } } },
     { id = "tour", name = "Tour Length", start = 10, hint = "A tour leads you past the closest spots of one kind, one after the other. This is how many stops it has.",
         choices = { { 5, "5 stops" }, { 10, "10 stops" }, { 15, "15 stops" }, { 20, "20 stops" } } },
-    { id = "shown", name = "Spots on the Map", start = 24, hint = "\"Show on map\" in a list draws circles on the game's map. This is how many, the closest first.",
+    { id = "shown", name = "Spots on the Map", start = 24, hint = "\"Show on map\" in a list draws its spots on the game's map. This is how many of those still to find, the closest first. Found and All show every one.",
         choices = { { 12, "12 spots" }, { 24, "24 spots" }, { 48, "48 spots" } } },
     { id = "size", name = "Circle Size", start = 60, hint = "How far the circles of tours and \"Show on map\" reach around a spot. The hint area has its own size.",
         choices = { { 30, "30 m" }, { 60, "60 m" }, { 100, "100 m" }, { 150, "150 m" } } },
@@ -790,9 +791,14 @@ end
 
 -- Shaded areas on the game's map ------------------------------------------------------------
 
-local AREA_STYLE = 0xDE4F6F5C -- the game's own purple search area
-local MOST_AREAS = 96 -- on the map at once; the oldest go first
-type Shade = { key: string, name: string, at: { number }, ids: { number }, cat: any, spots: { Spot }? }
+local MOST_AREAS = 600 -- on the map at once; the oldest go first
+local PER_TICK = 16 -- a whole list is drawn and taken away a few at a time
+type Shade = { key: string, name: string, at: { number }, ids: { number }, cat: any, spots: { Spot }?,
+    all: { boolean }?, -- a whole list: which of its spots were drawn as found
+    next: number?, -- ... and the next one to draw
+    view: number?, -- the view of the list it was drawn from: to find, found, all
+    ahead: { Spot }?, -- a tour: its stops, for their names
+    told: boolean? } -- the player knows that they did not all fit
 local shades: { Shade } = {}
 
 local function shade_index(key: string): number?
@@ -804,19 +810,78 @@ local function shade_index(key: string): number?
     return nil
 end
 
+local leaving: { number } = {} -- circles of whole lists on their way off the map
+
 local function wipe(s: Shade)
     for _, id in ipairs(s.ids) do
-        GameUI.remove_blip(id)
+        if s.all ~= nil then
+            table.insert(leaving, id)
+        else
+            PINS.remove(id)
+        end
     end
     table.clear(s.ids)
 end
 
+-- One pin: the icon of its list, with the name of what is there.
+local function pin(cat: any, name: string, on: boolean, x: number, y: number, z: number, r: number): number?
+    return PINS.add(cat.id, if on then name .. " (" .. L("Found") .. ")" else name, on, x, y, z, r)
+end
+
 local function paint(s: Shade)
+    if s.all ~= nil then
+        s.next = 1 -- paint_more does it
+        return
+    end
     for i = 1, #s.at, 4 do
-        local ok, id = pcall(vise.native.call, "MAP::BLIP_ADD_FOR_RADIUS", "u32,v3,f32,b->i32", AREA_STYLE,
-            s.at[i], s.at[i + 1], s.at[i + 2], s.at[i + 3], false)
-        if ok and type(id) == "number" and id ~= 0 then
+        local p = ((s.ahead or s.spots or {}) :: any)[(i + 3) // 4]
+        local id = pin(s.cat, if p ~= nil then p.name else s.name, false, s.at[i], s.at[i + 1], s.at[i + 2], s.at[i + 3])
+        if id ~= nil then
             table.insert(s.ids, id)
+        end
+    end
+end
+
+-- One spot of a whole list, grey when it is found. False when the game takes no more.
+local function paint_spot(s: Shade, i: number): boolean
+    local p = (s.spots :: any)[i] :: Spot
+    local x, y = place(p)
+    local on = found[p.id] == true
+    local id = pin(s.cat, p.name, on, x, y, p.z, if vague(p) then set.hint else set.size)
+    if id == nil then
+        return false
+    end
+    s.ids[i] = id;
+    (s.all :: any)[i] = on
+    return true
+end
+
+-- Every tick: the next few circles of whole lists.
+local function paint_more()
+    for _ = 1, math.min(PER_TICK, #leaving) do
+        PINS.remove(table.remove(leaving) :: number)
+    end
+    for _, s in ipairs(shades) do
+        if s.next ~= nil then
+            local n = #(s.spots :: any)
+            for _ = 1, PER_TICK do
+                local i = s.next :: number
+                if i > n or not paint_spot(s, i) then
+                    s.next = nil
+                    local grey = 0
+                    for _, on in ipairs(s.all :: any) do
+                        grey += if on then 1 else 0
+                    end
+                    log(string.format("%s: the whole list, %d of %d on the map, %d found", s.key, #s.ids, n, grey))
+                    if #s.ids < n and not s.told then
+                        s.told = true
+                        UI.notify(F("The game's map only took %d of %d.", #s.ids, n), { title = L(s.name) })
+                    end
+                    break
+                end
+                s.next = i + 1
+            end
+            return
         end
     end
 end
@@ -832,9 +897,12 @@ local function unshade(key: string): boolean
     return true
 end
 
-local function shade(key: string, name: string, at: { number }, cat: any, spots: { Spot }?)
+local function shade(key: string, name: string, at: { number }, cat: any, spots: { Spot }?, all: boolean?, ahead: { Spot }?)
     unshade(key)
-    local s: Shade = { key = key, name = name, at = at, ids = {}, cat = cat, spots = spots }
+    if all then
+        log(string.format("%s: going on the map, %d", key, #at / 4))
+    end
+    local s: Shade = { key = key, name = name, at = at, ids = {}, cat = cat, spots = spots, all = if all then {} else nil, ahead = ahead }
     local n = #at / 4
     for _, o in ipairs(shades) do
         n += #o.at / 4
@@ -843,9 +911,12 @@ local function shade(key: string, name: string, at: { number }, cat: any, spots:
         n -= #shades[1].at / 4
         unshade(shades[1].key)
     end
+    PINS.again()
     paint(s)
     table.insert(shades, s)
-    log(string.format("%s: %d of %d areas on the map", key, #s.ids, #at / 4))
+    if not all then
+        log(string.format("%s: %d of %d areas on the map", key, #s.ids, #at / 4))
+    end
 end
 
 -- Destination -----------------------------------------------------------------------------
@@ -926,8 +997,41 @@ local function go_on()
     end
 end
 
--- The closest spots of a list still to find.
-local function shade_list(cat: any)
+-- Every found spot of a list, or all of them: those still to find first, in case the game's map gets full.
+local function shade_all(cat: any, view: number)
+    local key = "list-" .. cat.id
+    local spots: { Spot }, at, done = {}, {}, 0
+    for _, want in ipairs({ false, true }) do
+        for _, s in ipairs(cat.spots) do
+            if not s.nowhere and (found[s.id] == true) == want and (want or view == 3) then
+                table.insert(spots, s)
+                done += if want then 1 else 0
+                for _, v in ipairs({ s.x, s.y, s.z, set.size }) do
+                    table.insert(at, v)
+                end
+            end
+        end
+    end
+    if #spots == 0 then
+        unshade(key)
+        UI.notify(L("Nothing here yet."), { title = L(cat.name) })
+        return
+    end
+    local i = shade_index(key)
+    local again = i ~= nil and shades[i].view == view
+    shade(key, cat.name, at, cat, spots, true)
+    shades[#shades].view = view
+    if not again and view == 3 then
+        UI.notify(F(if PINS.has_icons(cat.id) then "%d of %d found. The found ones are grey." else "%d of %d found. The found ones are small and faded.", done, #spots), { title = L(cat.name) })
+    end
+end
+
+-- A list on the map, as its view shows it: the closest ones still to find (1), the found ones (2) or all (3).
+local function shade_list(cat: any, view: number)
+    if view ~= 1 then
+        shade_all(cat, view)
+        return
+    end
     local left: { Spot } = {}
     for _, s in ipairs(cat.spots) do
         if not found[s.id] and not s.nowhere then
@@ -949,6 +1053,7 @@ local function shade_list(cat: any)
     end
     if #at > 0 then
         shade("list-" .. cat.id, cat.name, at, cat, spots)
+        shades[#shades].view = 1
     else
         unshade("list-" .. cat.id)
     end
@@ -958,20 +1063,29 @@ end
 local function keep_shades()
     for _, s in ipairs(table.clone(shades)) do
         local redo = false
-        for _, p in ipairs(s.spots or {}) do
-            redo = redo or found[p.id] == true
+        for i, p in ipairs(s.spots or {}) do
+            local all = s.all
+            if all == nil then
+                redo = redo or found[p.id] == true
+            elseif s.ids[i] ~= nil and all[i] ~= (found[p.id] == true) then -- found, or not after all: its other icon
+                local old = s.ids[i]
+                if paint_spot(s, i) then
+                    table.insert(leaving, old)
+                    log(string.format("%s: %s drawn again, found: %s", s.key, p.id, tostring(all[i])))
+                end
+            end
         end
         if redo and s.key == "look" then
             unshade("look")
         elseif redo then
-            shade_list(s.cat)
+            shade_list(s.cat, s.view or 1)
         elseif s.ids[1] ~= nil then
             local ok, x, y = pcall(vise.native.call, "MAP::GET_BLIP_COORDS", "i32->v3", s.ids[1])
             if ok and x == 0 and y == 0 then
                 wipe(s)
                 paint(s)
             end
-        else
+        elseif s.next == nil then
             paint(s)
         end
     end
@@ -1066,15 +1180,16 @@ local function go_to_stop()
         return
     end
     t.there = false
-    local at = {}
+    local at, ahead = {}, {}
     for i = t.i, #t.stops do
         local p = t.stops[i]
+        table.insert(ahead, p)
         local x, y = place(p)
         for _, v in ipairs({ x, y, p.z, if vague(p) then set.hint else set.size }) do
             table.insert(at, v)
         end
     end
-    shade("tour", t.cat.name, at, t.cat)
+    shade("tour", t.cat.name, at, t.cat, nil, nil, ahead)
     set_target(s)
     if target ~= s then
         end_tour()
@@ -1120,7 +1235,7 @@ end
 local function hints_changed(s: Spot?)
     for _, a in ipairs(table.clone(shades)) do
         if string.sub(a.key, 1, 5) == "list-" and (s == nil or s.cat == a.cat) then
-            shade_list(a.cat)
+            shade_list(a.cat, a.view or 1)
         end
     end
     local t = tour
@@ -1368,6 +1483,23 @@ local function take_imports()
     end
 end
 
+-- Is this list on the map, the way it is shown now?
+-- Left and right repeat while they are held. What they put on and off must not: one press, one time. The short
+-- wait is for a button that the game reads as let go for a moment.
+local since_switch = 1
+local function switched(action: string): boolean
+    if not Input.pressed(action) or (Input.state.held[action] or 0) > 0 or since_switch < 0.25 then
+        return false
+    end
+    since_switch = 0
+    return true
+end
+
+local function on_map(cat: any): boolean
+    local i = shade_index("list-" .. cat.id)
+    return i ~= nil and shades[i].view == filter
+end
+
 function screen.update(_self: any, dt: number): boolean
     age += dt
     news_age += dt
@@ -1383,6 +1515,12 @@ function screen.update(_self: any, dt: number): boolean
             read_line(line)
             if line.set.id == "hint" then
                 hints_changed(nil)
+            elseif line.set.id == "shown" or line.set.id == "size" then
+                for _, s in ipairs(table.clone(shades)) do
+                    if string.sub(s.key, 1, 5) == "list-" then
+                        shade_list(s.cat, s.view or 1)
+                    end
+                end
             end
         elseif Input.pressed("tab_left") or Input.pressed("tab_right") then
             page_i = (page_i - 1 + (if Input.pressed("tab_right") then 1 else -1)) % #PAGES + 1
@@ -1435,11 +1573,13 @@ function screen.update(_self: any, dt: number): boolean
             distance(s)
             set_target(s)
         end
-    elseif Input.pressed("left") and not open_cat.areas and open_cat ~= near_cat then
-        if not unshade("list-" .. open_cat.id) then
-            shade_list(open_cat)
+    elseif switched("left") and not open_cat.areas and open_cat ~= near_cat then
+        if on_map(open_cat) then
+            unshade("list-" .. open_cat.id)
+        else
+            shade_list(open_cat, filter)
         end
-    elseif s ~= nil and Input.pressed("right") and (s.code ~= nil or (set.hint > 0 and s.cat.hidden and not found[s.id])) then
+    elseif s ~= nil and switched("right") and (s.code ~= nil or (set.hint > 0 and s.cat.hidden and not found[s.id])) then
         revealed[s.id] = if revealed[s.id] then nil else true
         hints_changed(s)
     elseif s ~= nil and s.areas ~= nil and Input.pressed("accept") then
@@ -1647,8 +1787,9 @@ function screen.draw(_self: any, _top: boolean)
     Draw.text(string.format("%s %s  %s", Input.name("tab_left") .. " " .. Input.name("tab_right"), L(FILTERS[filter]),
         if #list > 0 then F("%d of %d", spot_i, #list) else ""), X + PAD, Y + H - 80, { size = 20, color = C.soft })
     if not cat.areas and cat ~= near_cat and placed(cat) then
-        Draw.text(L(DPAD.left) .. " " .. L(if shade_index("list-" .. cat.id) ~= nil then "Off the map" else "Show on map"), X + W - PAD, Y + H - 80,
-            { size = 20, color = C.soft, align = "right" })
+        local on = on_map(cat)
+        Draw.text(if on then L("On the map") .. "  " .. L(DPAD.left) .. " " .. L("Remove") else L(DPAD.left) .. " " .. L("Show on map"),
+            X + W - PAD, Y + H - 80, { size = 20, color = if on then C.teal else C.soft, align = "right" })
     end
     local s = list[spot_i]
     if s ~= nil then
@@ -1722,16 +1863,24 @@ local PROBE = { "INPUT_VEH_SELECT_NEXT_WEAPON", "INPUT_VEH_SELECT_PREV_WEAPON", 
     "INPUT_MAP_POI", "INPUT_MULTIPLAYER_INFO", "INPUT_SPECIAL_ABILITY", "INPUT_RADIO_WHEEL", "INPUT_ENTER", "INPUT_COVER", "INPUT_RELOAD" }
 local VISE_NAME: { [string]: string } = { R3 = "RS", L3 = "LS" } -- what VISE calls the stick buttons
 local said: { [string]: boolean } = {}
+-- The PS5 version reads the controller itself, and only that: the game's own names for the buttons come a little
+-- later there, so one press would count twice, and the stick you walk and steer with presses them too.
+local function own_pad(): boolean
+    return PS5 and (vise.input :: any).pad_connected()
+end
 local function pressed(name: string): boolean
     local ok, on = pcall(Draw.native_call, "PAD::IS_CONTROL_PRESSED", "i32,u32->b", 0, vise.joaat(name))
     if ok and on == true then
         return true
     end
+    if own_pad() then
+        return false
+    end
     local ok2, v = pcall(Draw.native_call, "PAD::GET_CONTROL_UNBOUND_NORMAL", "i32,u32->f32", 0, vise.joaat(name))
     return ok2 and type(v) == "number" and math.abs(v) > 0.5
 end
 local function held(button: string): boolean
-    for _, list in ipairs({ GAME_BUTTONS[button] or {}, VEHICLE_BUTTONS[button] or {} }) do
+    for _, list in ipairs(if own_pad() then {} else { GAME_BUTTONS[button] or {}, VEHICLE_BUTTONS[button] or {} }) do
         for _, name in ipairs(list) do
             if pressed(name) then
                 if not said[name] then
@@ -1811,7 +1960,7 @@ do
                     if own() then
                         return true
                     end
-                    if not driving then
+                    if not driving or own_pad() then
                         return false
                     end
                     local on = pressed(name)
@@ -1826,6 +1975,13 @@ do
                     if a == action then
                         held["raw:" .. raw] = both
                     end
+                end
+            end
+        end
+        if PS5 then
+            for action, read in pairs(table.clone(held)) do
+                held[action] = function(): boolean
+                    return not own_pad() and read()
                 end
             end
         end
@@ -1896,8 +2052,11 @@ end
 local check, shade_check = 0, 0
 local was_open = false
 vise.on_tick(function(dt: number)
+    since_switch += dt
     if vise.native.available() then
         pad_shortcut(dt)
+        paint_more()
+        PINS.tick()
     end
     UI.tick(dt)
     if not PS5 and Input.combo("completionist-" .. set.key, set.key, nil) then
@@ -1967,7 +2126,11 @@ vise.on_unload(function()
         for _, s in ipairs(shades) do
             pcall(wipe, s)
         end
+        for _, id in ipairs(leaving) do
+            pcall(PINS.remove, id)
+        end
     end
+    return PINS.sweep -- the PS5 version calls it until nothing is left
 end)
 
 log(string.format("loaded: %d spots in %d categories", total, #cats))

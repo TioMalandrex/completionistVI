@@ -1,4 +1,13 @@
-# v1.1.0
+# v1.2.0
+
+- **Your progress on the map:** in a list, press L1 / R1 (Q / E) until it says All, then press left. Every spot of it shows on the game's map: the ones still to find have a circle, the found ones do not. On PS5 the found ones are also small and faded.
+- **Names on the map:** every pin says what it is, with "(Found)" after what you have found.
+- **Icons on the map (PC):** every list has its own icon, grey for what you have found.
+- The menu says when a list is on the map, and one press puts it on or off, however long you hold it.
+- **PS5:** the menu works in vehicles without the game acting on the same buttons, and weapons stay away while it is open. Use the D-pad: the stick only moves you.
+- **PS5:** loading a new version takes the old one's pins off the map.
+
+## v1.1.0
 
 - **Spanish and Romanian:** pick the language on the Settings page. The names the game gives things stay in English.
 - **Since last time:** when you open the menu, it says what went up since you last opened it, like "+3 Animals, +2 Stunt Jumps. 74.1% → 75.3%".

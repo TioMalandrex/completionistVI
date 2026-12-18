@@ -6,7 +6,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 names = {n["name"]: n["hash"].lower() for n in json.load(open(sys.argv[1], encoding="utf8"))["natives"]}
 rvas = {n["hash"].lower(): n["rva"] for n in json.load(open(sys.argv[2], encoding="utf8"))["natives"]}
-text = "".join(p.read_text("utf8") for p in [root / "scripts/completionist.luau", *Path(sys.argv[3]).glob("*.luau")]
+text = "".join(p.read_text("utf8") for p in [root / "scripts/completionist.luau", *(root / "scripts/lib").glob("*.luau"), *Path(sys.argv[3]).glob("*.luau")]
                if p.name.startswith(("completionist", "ui_kit", "game_ui", "list_menu", "prompt_h")))
 used = {n for n in re.findall(r'"([A-Z_0-9]+::[A-Z_0-9]+)"', text) if n in names}
 used |= {n for n in names if n.startswith(("COLLECTABLE::", "STATS::STAT_ID_GET_"))}

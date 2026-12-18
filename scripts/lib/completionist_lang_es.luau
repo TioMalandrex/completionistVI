@@ -123,8 +123,8 @@ return {
         "Un recorrido te lleva por los sitios más cercanos de un tipo, uno tras otro. Este es el número de paradas.",
     ["5 stops"] = "5 paradas", ["10 stops"] = "10 paradas", ["15 stops"] = "15 paradas", ["20 stops"] = "20 paradas",
     ["Spots on the Map"] = "Sitios en el mapa",
-    ["\"Show on map\" in a list draws circles on the game's map. This is how many, the closest first."] =
-        "\"Ver en el mapa\" en una lista dibuja círculos en el mapa del juego. Este es cuántos, los más cercanos primero.",
+    ["\"Show on map\" in a list draws its spots on the game's map. This is how many of those still to find, the closest first. Found and All show every one."] =
+        "\"Ver en el mapa\" dibuja los sitios de una lista en el mapa del juego. Esto es cuántos de los que faltan, los más cercanos primero. En Encontrado y Todo salen todos.",
     ["12 spots"] = "12 sitios", ["24 spots"] = "24 sitios", ["48 spots"] = "48 sitios",
     ["Circle Size"] = "Tamaño del círculo",
     ["How far the circles of tours and \"Show on map\" reach around a spot. The hint area has its own size."] =
@@ -139,7 +139,7 @@ return {
     -- buttons and the lists
     ["Open"] = "Abrir", ["Change"] = "Cambiar", ["Page"] = "Página", ["Close"] = "Cerrar", ["Nearest"] = "Más cerca", ["Clear"] = "Quitar",
     ["Tour"] = "Recorrido", ["Route"] = "Ruta", ["Found"] = "Encontrado", ["Not found"] = "No encontrado", ["Back"] = "Atrás",
-    ["Show areas"] = "Ver zonas", ["Hide areas"] = "Ocultar zonas", ["Show on map"] = "Ver en el mapa", ["Off the map"] = "Quitar del mapa",
+    ["Show areas"] = "Ver zonas", ["Hide areas"] = "Ocultar zonas", ["Show on map"] = "Ver en el mapa", ["On the map"] = "En el mapa", ["Remove"] = "Quitar",
     ["To find"] = "Por encontrar", ["All"] = "Todo", ["All found."] = "Todo encontrado.", ["Nothing here yet."] = "Aún no hay nada aquí.",
     ["%d of %d"] = "%d de %d", ["Left:"] = "Izquierda:", ["right"] = "derecha", ["Done"] = "Hecho",
     ["Everything Is Done"] = "Todo hecho", ["Nothing left that counts for 100%."] = "No queda nada que cuente para el 100%.",
@@ -160,4 +160,10 @@ return {
     ["%d ticks were brought over from your other copy of the mod."] = "Se trajeron %d marcas de tu otra copia del mod.",
     ["Where you got it."] = "Donde lo conseguiste.",
     ["Ticked in this list. The count on the page is the game's own: it goes up when the game ticks it."] = "Marcado en esta lista. La cuenta de la página es la del juego: sube cuando el juego lo marca.",
+    ["%d of %d found. The found ones are grey."] =
+        "%d de %d encontrados. Los encontrados están en gris.",
+    ["%d of %d found. The found ones are small and faded."] =
+        "%d de %d encontrados. Los encontrados se ven pequeños y tenues.",
+    ["The game's map only took %d of %d."] =
+        "En el mapa del juego solo caben %d de %d.",
 }

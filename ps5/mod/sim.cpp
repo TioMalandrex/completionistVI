@@ -24,7 +24,7 @@ static std::map<uint64_t, std::string> names;
 static std::map<uint32_t, std::set<uint32_t>> held;
 static std::map<std::string, int> calls;
 static bool waypoint; static float way[4], me[4] = {-100, 200, 10, 0};
-static int blips;
+static int blips, who; static std::map<int, int> pins; // pin: the game script that made it
 
 static uint32_t joaat(const char *s) {
     uint32_t h = 0;
@@ -41,6 +41,11 @@ void run_native(uint32_t rva, void *p) {
     if (n == "MISC::GET_FRAME_COUNT") *r = frame;
     else if (n == "PLAYER::PLAYER_PED_ID") r[0] = 7, r[1] = 9;
     else if (n == "PLAYER::IS_PLAYER_CONTROL_ON") *r = 1;
+    else if (n == "PAD::GET_CONTROL_UNBOUND_NORMAL") { // in a vehicle the game has the button too, and later
+        uint32_t c1 = (uint32_t)c->args[1]; const char *b = c1 == joaat("INPUT_VEH_AIM") ? "PAD_R1" : c1 == joaat("INPUT_VEH_ATTACK") ? "PAD_L1" : c1 == joaat("INPUT_PLAYER_MENU") ? "PAD_LEFT" : "";
+        float v = getenv("CAR") && frame > 6 && held[frame - 6].count(joaat(b)); *r = 0; memcpy(r, &v, 4);
+    }
+    else if (n == "PED::GET_VEHICLE_PED_IS_USING") r[0] = r[1] = getenv("CAR") ? 5 : 0; // CAR=1: in one
     else if (n == "ENTITY::GET_ENTITY_COORDS") { if (const char *e = getenv("ME")) sscanf(e, "%f,%f", &me[0], &me[1]); memcpy(r, me, 16); } // ME=x,y: stand there
     else if (n == "GRAPHICS::GET_ACTUAL_SCREEN_RESOLUTION") *(int *)c->args[0] = 1920, *(int *)c->args[1] = 1080;
     else if (n == "PAD::IS_CONTROL_PRESSED") *r = held[frame].count((uint32_t)c->args[1]);
@@ -59,8 +64,19 @@ void run_native(uint32_t rva, void *p) {
     } else if (n == "MAP::IS_WAYPOINT_ACTIVE") *r = waypoint;
     else if (n == "MAP::_GET_WAYPOINT_COORDS") memcpy(r, way, 16);
     else if (n == "MAP::SET_WAYPOINT_OFF") waypoint = false;
-    else if (n.rfind("MAP::BLIP_ADD", 0) == 0) *r = 100 + blips++;
-    else if (n == "MAP::DOES_BLIP_EXIST") *r = 1;
+    else if (n == "MAP::BLIP_ADD_MODIFIER") *r = 1, printf("pin %d: faded %x\n", (int)c->args[0], (unsigned)c->args[1]);
+    else if (n.rfind("MAP::BLIP_ADD", 0) == 0) *r = 100 + blips, pins[100 + blips++] = who;
+    else if (n == "MAP::DOES_BLIP_EXIST") { auto p = pins.find((int)c->args[0]); *r = p != pins.end() && p->second == who; }
+    else if (n == "MAP::GET_BLIP_COORDS") { float v[4] = {pins.count((int)c->args[0]) ? 1.f : 0.f}; memcpy(r, v, 16); }
+    else if (n == "MAP::REMOVE_BLIP") { // only for the script that made it
+        int *id = (int *)c->args[0]; auto p = pins.find(*id);
+        if (p != pins.end() && p->second == who) pins.erase(p), *id = 0;
+    }
+    else if (n == "MAP::_BLIP_SET_TEXT") { // as the game does it: 0x3878af0
+        void *by = *(void **)(c->args[1] + 0x18);
+        const char *s = (*(const char *(***)(void *, int))by)[8](by, 1);
+        printf("pin %d: %s\n", (int)c->args[0], s);
+    }
 }
 // The system's controller. In the script of buttons: PAD_ and the name, for what the game's controls leave out.
 extern "C" int32_t sceUserServiceGetInitialUser(int32_t *u) { *u = 0x1234; return 0; }
@@ -120,11 +136,15 @@ int main(int argc, char **argv) {
     shared.go = 1;
     uint32_t load_heap = 0, worst_heap = 0;
     for (frame = 1; frame <= last; frame++) {
+        who = frame % 3 == 0;
         mod_tick(); mod_tick();
         if (frame == 1) load_heap = shared.heap_used;
         if (shared.heap_used > worst_heap) worst_heap = shared.heap_used;
     }
-    shared.stop = 1; mod_tick();
+    printf("pins before the stop: %d\n", (int)pins.size());
+    shared.stop = 1;
+    for (int i = 0; i < 400 && shared.state == STATE_RUNNING; i++) { if (i % 2) frame++; who = i % 3 == 0; mod_tick(); }
+    printf("pins after the stop: %d\n", (int)pins.size());
     fclose(out);
     fwrite(shared.log, 1, shared.log_end < LOG_SIZE ? shared.log_end : LOG_SIZE, stdout);
     if (shared.save_seq) { FILE *s = fopen("save.json", "w"); fwrite(save_room(), 1, shared.save_len, s); fclose(s); }

@@ -24,7 +24,7 @@ A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you t
 - **Routes:** pick a spot and the game sets it as your destination.
 - **Nearest:** one button sends you to the closest one you have not found.
 - **Tours:** one button plans a route through the closest spots and moves on when you arrive.
-- **Show on map:** draws the closest spots of a list on the game's map.
+- **Show on map:** draws a list on the game's map as you view it: the closest ones still to find, the found ones, or all of them to see your progress. On PC every pin has its name and an icon for its list, grey once found. On PS5 the pins have their names and the game's own icon, small and faded once found.
 - **Animals and fish:** shows the areas where they live on the game's map.
 - **Nearby alerts:** tells you when you pass something you have not found yet.
 
@@ -44,7 +44,6 @@ A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you t
 
 You need:
 
-- GTA VI build 1.0.2.1 on PC, story mode.
 - [VISE](https://github.com/letilav0/VISE) 0.6.0 or newer, with its Luau plugin and the `scripts/lib` files it comes with.
 
 Tested with the Vodka runner. Other runners that support VISE may work, but have not been tested.
@@ -94,7 +93,7 @@ Open the menu with **F3** on PC, or hold **R3** and press **D-pad down**. The sa
 | Back, close | Backspace | Circle | B |
 | On a page: start a tour, or clear the route. In a list: mark as found or not found | Space | Square | X |
 | Go to the nearest one. For animals: route to the closest area | F | Triangle | Y |
-| In a list: show the closest spots on the map | Left | D-pad left | D-pad left |
+| In a list: show its spots on the map, or take them off | Left | D-pad left | D-pad left |
 | In a list: show a safe's code, or the exact spot of a hidden thing | Right | D-pad right | D-pad right |
 
 The bottom of the menu shows what the main buttons do where you are. Things with no place on the map, like most vehicles and weapons, are ticked with Enter / Cross / A too.
@@ -110,7 +109,8 @@ The bottom of the menu shows what the main buttons do where you are. Things with
 | Nearby Alerts | From how far away you are told about something you have not found: 50, 100 or 200 m, or off. |
 | Auto Next Destination | When you find the spot you were sent to, go on to the next one of that kind. |
 | Tour Length | 5 to 20 stops. |
-| Spots on the Map, Circle Size | How many circles "Show on map" draws, and how big. |
+| Spots on the Map | How many of the closest spots still to find "Show on map" draws: 12, 24 or 48. The Found and All views always show every one. |
+| Circle Size | How big those circles are. |
 | Button Names | PlayStation, Xbox or automatic. |
 | Language | English, Spanish or Romanian. |
 
@@ -143,8 +143,7 @@ Ticks are only added, never taken away. Each file is used once.
 
 **PS5**
 
-- Version 1.1.0 has passed its tests against a simulated game, but has not been played on a console yet. Version 1.0.1 has.
-- It has been tested on one console only, so save before you load it. If it says that ps5debug stopped answering, restart the PS5.
+- It has been played on one console only, so save before you load it. If it says that ps5debug stopped answering, restart the PS5.
 
 ## Report a problem
 
