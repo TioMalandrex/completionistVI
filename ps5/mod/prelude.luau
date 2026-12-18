@@ -216,8 +216,10 @@ vise = {
     },
     gameui = {
         own_text = true, -- "text" in a signature works
+        art_rows = { 920, 1024 }, -- where the menu's picture starts in the letter sheet, and how high that is
         picture_load = function(file)
-            if string.find(file, "ui_kit_atlas", 1, true) and host.has_atlas() then
+            local ours = string.find(file, "completionist_art", 1, true) -- under the letters (gen.py)
+            if (ours or string.find(file, "ui_kit_atlas", 1, true)) and host.has_atlas() then
                 return ATLAS
             end
             return false, "there is no picture " .. file

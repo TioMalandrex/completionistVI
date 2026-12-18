@@ -8,7 +8,7 @@ want() { grep -qF -- "$2" "$b/log.txt" || bad "$1: no \"$2\""; }
 no() { ! grep -qE -- "$2" "$b/log.txt" || bad "$1: has \"$2\""; }
 
 # Every page, a list, a tick, a destination, a setting.
-python3 tour.py 400 open +40 accept +20 accept +20 alt +20 back +20 extra +40 r1 +20 r1 +20 r1 +20 r1 +20 r1 +20 r1 +20 r1 +20 r1 +20 accept +20 > "$b/all.txt"
+python3 tour.py 400 open +40 accept +20 accept +20 alt +20 back +20 extra +40 r1 +20 r1 +20 r1 +20 r1 +20 r1 +20 r1 +20 r1 +20 r1 +20 r1 +20 accept +20 > "$b/all.txt"
 rm -f "$b/save.json"
 bash sim.sh "$b/all.txt" > "$b/log.txt" 2>&1 || bad sim
 want sim "state 4"; want sim ": destination"; want sim ", 0 bytes after the stop"; no sim "the mod failed|saves 0"
@@ -38,7 +38,7 @@ done
 echo "ok   gym: a new membership ticks its gym"
 
 # Low hints: a flamingo gets a circle and a pin beside it; right shows the exact spot.
-low="60 open +40 l1 +10 down +10 right +10 r1 +10 r1 +10 r1 +10 $(printf 'down +8 %.0s' 1 2 3 4 5 6 7) accept +10 accept +20 right +20"
+low="60 open +40 l1 +10 l1 +10 down +10 down +10 right +10 r1 +10 r1 +10 r1 +10 r1 +10 $(printf 'down +8 %.0s' 1 2 3 4 5 6 7) accept +10 accept +20 right +20"
 python3 tour.py $low > "$b/low.txt"
 rm -f "$b/save.json"
 ME=-820,-555 bash sim.sh "$b/low.txt" low-pieces.txt > "$b/log.txt" 2>&1 || bad low
@@ -53,10 +53,23 @@ ME=-820,-555 bash sim.sh "$b/map.txt" map-pieces.txt > "$b/log.txt" 2>&1 || bad 
 want map "list-card: the whole list, 480 of 480 on the map, 1 found"; want map "list-card: off the map"; want map ": faded 3e96b5a9"; want map " (Found)"; grep -qE "^pin [0-9]+: Lexi Campbell \(Gold\)" "$b/log.txt" || bad "map: no names"; no map "refused|hud failed|update failed|the mod failed"
 echo "ok   map: a whole list goes on the map and off again"
 
+# The closest ones on the minimap, everything for 100% on the map; the next start puts that back; one line clears it.
+python3 tour.py 60 open +40 l1 +10 l1 +10 accept +30 down +8 down +8 down +8 right +200 > "$b/mini.txt"
+rm -f "$b/save.json"
+ME=-820,-555 bash sim.sh "$b/mini.txt" mini-pieces.txt > "$b/log.txt" 2>&1 || bad mini
+want mini "minimap: within 200 m"; want mini ": faded eecd11c8"; want mini "all-100: the whole list, 200 of 200 on the map"; no mini "refused|hud failed|update failed|the mod failed"; want mini ", 0 bytes after the stop"
+grep -q '"on_map": *"all-100"' "$b/save.json" || bad "mini: the map is not saved"
+python3 tour.py 1500 open +40 l1 +10 l1 +10 down +8 accept +30 > "$b/mini.txt"
+ME=-820,-555 bash sim.sh "$b/mini.txt" mini-pieces.txt > "$b/log.txt" 2>&1 || bad mini
+want mini "all-100: the whole list, 200 of 200 on the map"; want mini "all-100: off the map"; grep -q '"on_map": *""' "$b/save.json" || bad "mini: not cleared"
+awk '{n[$1]++} END {for (f in n) if (n[f] > 355) exit 1}' "$b/map-pieces.txt" || bad "mini: the menu is too big for a frame"
+echo "ok   mini: the minimap, everything for 100%, kept and cleared"
+
+# The minimap is still on, at 200 m (the saved settings of the check above).
 # The mod goes while a whole list is on the map: no pin may stay, whichever of the game's scripts made it.
 RAW=1 python3 tour.py 60 open +40 r1 +10 r1 +10 down +8 accept +20 alt +10 r1 +10 r1 +10 left*50 +90 "~up" +10 "~left*20" +30 > "$b/stay.txt"
-CAR=1 bash sim.sh "$b/stay.txt" stay-pieces.txt > "$b/log.txt" 2>&1 || bad stay
-want stay "pins before the stop: 480"; no stay "off the map"; want stay "pins after the stop: 0"; want stay ", 0 bytes after the stop"
+CAR=1 ME=-1185,7132 bash sim.sh "$b/stay.txt" stay-pieces.txt > "$b/log.txt" 2>&1 || bad stay
+grep -qE "pins before the stop: (48[1-9]|49[0-9]|500)" "$b/log.txt" || bad "stay: the pins before the stop"; no stay "off the map"; want stay "pins after the stop: 0"; want stay ", 0 bytes after the stop"
 want stay "in a vehicle"; want stay "weapons held while the menu is open: call true"; no stay "not_found|the mod failed|some pins stay"
 echo "ok   stay: no pins left behind, and the vehicle is seen"
 
@@ -133,6 +146,9 @@ run update "" "$b/late.txt"; want update "the first loader left"; want update "t
 [ "$(grep -c "GAME GIVES 8704 KB" "$b/log.txt")" = 1 ] || bad "update: took the memory twice"
 [ "$(awk 'END {print $1}' "$b/whole-update.txt")" -gt 850 ] || bad "update: drew nothing"
 echo "ok   update: another version takes over, with the same memory and letters"
+run renew "" "$b/late.txt"; want renew "the first loader left"; want renew "textures 2"; want renew "the mod is in"
+[ "$(grep -c "GAME GIVES 8704 KB" "$b/log.txt")" = 1 ] || bad "renew: took the memory twice"
+echo "ok   renew: a version from before the menu's own picture gets a new one"
 python3 tour.py 2400 open +60 > "$b/slow.txt"
 for late in 20 80 140 200 400 600; do # frames until the first loader goes on
     export LATE=$late; run slow "" "$b/slow.txt"; want slow "WAKES UP"; want slow "the first loader left"; want slow "the mod is in"; no slow "in one piece|it failed"

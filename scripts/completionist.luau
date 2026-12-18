@@ -14,11 +14,12 @@ local MORE = require("completionist_more")
 local ANIMALS = require("completionist_animals")
 local LISTS = require("completionist_lists")
 local PINS: any = require("completionist_pins")
+local LOOK: any = require("completionist_look")
 local PAGES: { any } = require("completionist_lines")
 local Draw, Input = UI.draw, UI.input
 
 local ARRIVE = 12 -- metres
-local VERSION = "1.2.0"
+local VERSION = "1.3.0"
 
 -- Other languages -------------------------------------------------------------------
 -- Letters the menu's font lacks are written plainly (the font has é, ñ, ü but not á, ș, ț...).
@@ -79,7 +80,7 @@ local PADS: { [string]: { string } } = {
 }
 local SETTINGS: { any } = {
     { id = "key", name = "Keyboard Shortcut", start = "F3", hint = "The key that opens and closes this menu.",
-        choices = { { "F3", "F3" }, { "F4", "F4" }, { "F6", "F6" }, { "F8", "F8" }, { "F9", "F9" }, { "F11", "F11" } } },
+        choices = { { "F3", "F3" }, { "F4", "F4" }, { "F6", "F6" }, { "F8", "F8" }, { "F9", "F9" }, { "F11", "F11" }, { "HOME", "Home" }, { "END", "End" } } },
     { id = "pad", name = "Controller Shortcut", start = "down", hint = "Opens and closes this menu. Hold the stick in, then press the second button.",
         choices = { { "down", "R3 + Down" }, { "up", "R3 + Up" }, { "left", "R3 + Left" }, { "right", "R3 + Right" }, { "sticks", "L3 + R3" } } },
     { id = "hint", name = "Hint Area", start = 0, choices = { -- how far the circle reaches; 0: none
@@ -90,8 +91,9 @@ local SETTINGS: { any } = {
         { 10, "10 m", "Hidden things only get a small circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
         { 5, "5 m", "Hidden things only get a small circle to search. Stuck? Press right on a spot in its list to see exactly where it is." },
         { 0, "Exact spot", "Routes and distances lead to the exact spot." } } },
-    { id = "alert", name = "Nearby Alerts", start = 100, hint = "Shows a message when you come this close to a collectible you have not found yet.",
-        choices = { { 0, "Off", "No message when you pass a collectible you have not found yet." }, { 50, "50 m" }, { 100, "100 m" }, { 200, "200 m" } } },
+    { id = "reach", name = "Nearby on Minimap", start = 100, hint = "Collectibles you have not found yet show on the minimap, and on the map, when you are this close. Short: you still do the searching.",
+        choices = { { 0, "Off" }, { 10, "10 m" }, { 25, "25 m" }, { 50, "50 m" }, { 100, "100 m" }, { 200, "200 m" }, { 300, "300 m" } } },
+    { id = "say", name = "Nearby Messages", start = true, choices = { { true, "On", "A message too, when one of them comes on the minimap." }, { false, "Off", "Only the minimap, no messages." } } },
     { id = "go_on", name = "Auto Next Destination", start = true, choices = {
         { true, "On", "When you find the spot you were sent to, the closest one of the same kind becomes your new destination." },
         { false, "Off", "When you find the spot you were sent to, the route ends. You pick the next one yourself." } } },
@@ -101,6 +103,7 @@ local SETTINGS: { any } = {
         choices = { { 12, "12 spots" }, { 24, "24 spots" }, { 48, "48 spots" } } },
     { id = "size", name = "Circle Size", start = 60, hint = "How far the circles of tours and \"Show on map\" reach around a spot. The hint area has its own size.",
         choices = { { 30, "30 m" }, { 60, "60 m" }, { 100, "100 m" }, { 150, "150 m" } } },
+    { id = "theme", name = "Theme", start = "vice", hint = "The colours of this menu.", choices = LOOK.choices },
     { id = "glyphs", name = "Button Names", start = "auto", hint = "The names of the controller buttons in this menu.",
         choices = { { "auto", "Automatic", "PlayStation names when the controller is not an Xbox one (VISE only sees Xbox ones)." },
             { "ps", "PlayStation" }, { "xbox", "Xbox" } } },
@@ -124,9 +127,13 @@ do
             end
         end
     end
+    if type(saved) == "table" and saved.alert == 0 then -- before 1.3.0: no messages
+        set.say = false
+    end
 end
 
 use_language(set.lang)
+LOOK.use(set.theme)
 
 local function choice(s: any): number
     for i, c in ipairs(s.choices) do
@@ -170,6 +177,8 @@ local function change(s: any, by: number)
     end
     if s.id == "glyphs" then
         use_glyphs()
+    elseif s.id == "theme" then
+        LOOK.use(set.theme)
     end
 end
 
@@ -621,6 +630,24 @@ end
 
 local overall: number? = nil
 
+-- What is on the game's map (more below).
+type Shade = { key: string, name: string, at: { number }, ids: { number }, cat: any, spots: { Spot }?,
+    all: { boolean }?, -- a whole list: which of its spots were drawn as found
+    next: number?, -- ... and the next one to draw
+    view: number?, -- the view of the list it was drawn from: to find, found, all
+    ahead: { Spot }?, -- a tour: its stops, for their names
+    told: boolean? } -- the player knows that they did not all fit
+local shades: { Shade } = {}
+
+local function shade_index(key: string): number?
+    for i, s in ipairs(shades) do
+        if s.key == key then
+            return i
+        end
+    end
+    return nil
+end
+
 -- line.part: 0 to 1 for the bar. line.value: the text. line.done: nothing left to do.
 local function read_line(l: any)
     if l.set ~= nil then
@@ -629,7 +656,7 @@ local function read_line(l: any)
         return
     end
     if l.action ~= nil then
-        l.value = ""
+        l.value = if l.action == "all" and shade_index("all-100") ~= nil then "On" elseif l.action == "all" then "Off" else ""
         return
     end
     local pct = if l.pct ~= nil then stat("totalprogressmade", l.pct) else nil
@@ -653,7 +680,7 @@ local function read_line(l: any)
     elseif l.money then
         l.value = if l.done then "Done" else string.format("$%dk / $%dk", math.floor(n / 1000), of / 1000)
     else
-        l.value = string.format("%d / %d", n, of)
+        l.value = string.format("%d/%d", n, of)
     end
 end
 
@@ -672,11 +699,16 @@ do
         end
     end
     table.insert(PAGES, 1, next_page)
-    local lines = {}
+    local lines, map = {}, {
+        { name = "Everything for 100%", hint = "The 200 closest spots that still count for 100%, from every list, on the game's map.", action = "all" },
+        { name = "Clear the Map", hint = "Takes every list off the game's map. Your route stays.", action = "clear" },
+    }
+    local on_map_page = { reach = true, say = true, shown = true, size = true, hint = true }
     for _, s in ipairs(SETTINGS) do
-        table.insert(lines, { name = s.name, hint = s.hint, set = s })
+        table.insert(if on_map_page[s.id] then map else lines, { name = s.name, hint = s.hint, set = s })
     end
     table.insert(lines, { name = "Report a Problem", hint = "Adds what a bug report needs to the log file. Then send that file with your report.", action = "report" })
+    table.insert(PAGES, { name = "Map", lines = map })
     table.insert(PAGES, { name = "Settings", lines = lines })
 end
 
@@ -715,7 +747,7 @@ local tracked: { { key: string, line: any } } = {}
 do
     local seen: { [string]: boolean } = {}
     for _, page in ipairs(PAGES) do
-        if page ~= next_page and page.name ~= "More" and page.name ~= "Settings" then
+        if page ~= next_page and page.name ~= "More" and page.name ~= "Map" and page.name ~= "Settings" then
             for _, l in ipairs(page.lines) do
                 local key = if l.pct ~= nil then "p:" .. l.pct elseif l.cat ~= nil and l.stat == nil then "c:" .. l.cat else "n:" .. l.name
                 if l.page == nil and l.cat ~= "near" and not l.money and not seen[key] then
@@ -793,23 +825,6 @@ end
 
 local MOST_AREAS = 600 -- on the map at once; the oldest go first
 local PER_TICK = 16 -- a whole list is drawn and taken away a few at a time
-type Shade = { key: string, name: string, at: { number }, ids: { number }, cat: any, spots: { Spot }?,
-    all: { boolean }?, -- a whole list: which of its spots were drawn as found
-    next: number?, -- ... and the next one to draw
-    view: number?, -- the view of the list it was drawn from: to find, found, all
-    ahead: { Spot }?, -- a tour: its stops, for their names
-    told: boolean? } -- the player knows that they did not all fit
-local shades: { Shade } = {}
-
-local function shade_index(key: string): number?
-    for i, s in ipairs(shades) do
-        if s.key == key then
-            return i
-        end
-    end
-    return nil
-end
-
 local leaving: { number } = {} -- circles of whole lists on their way off the map
 
 local function wipe(s: Shade)
@@ -847,7 +862,7 @@ local function paint_spot(s: Shade, i: number): boolean
     local p = (s.spots :: any)[i] :: Spot
     local x, y = place(p)
     local on = found[p.id] == true
-    local id = pin(s.cat, p.name, on, x, y, p.z, if vague(p) then set.hint else set.size)
+    local id = pin(p.cat, p.name, on, x, y, p.z, if vague(p) then set.hint else set.size)
     if id == nil then
         return false
     end
@@ -866,6 +881,10 @@ local function paint_more()
             local n = #(s.spots :: any)
             for _ = 1, PER_TICK do
                 local i = s.next :: number
+                local p = (s.spots :: any)[i]
+                if p ~= nil and not PINS.ready(p.cat.id, found[p.id] == true) then
+                    return -- its icon is made in a later tick
+                end
                 if i > n or not paint_spot(s, i) then
                     s.next = nil
                     local grey = 0
@@ -1059,6 +1078,124 @@ local function shade_list(cat: any, view: number)
     end
 end
 
+-- Everything that still counts for 100%: the closest spots of all those lists together.
+local ALL, ALL_MOST, ALL_MOVED = "all-100", 200, 1500
+local all_x, all_y, all_fit = 0, 0, false -- where the player was; every one is on the map
+local ALSO = { totalstunts = { "jump", "base", "bridge", "knife" }, booksandmagazines = { "book" } } -- lists on other pages
+local function shade_everything()
+    read_player()
+    local cats: { any }, seen: { [string]: boolean } = {}, {}
+    local function take(id: string?)
+        local cat = by_id[id or ""]
+        if cat ~= nil and not cat.areas and not seen[cat.id] then
+            seen[cat.id] = true
+            table.insert(cats, cat)
+        end
+    end
+    for _, l in ipairs(pct_lines) do
+        if not l.done then
+            take(l.cat)
+            for _, id in ipairs((ALSO :: any)[l.pct] or {}) do
+                take(id)
+            end
+        end
+    end
+    -- Sorting thousands takes more steps than VISE allows in a tick: count them by distance, then sort the close ones.
+    local all: { Spot }, rings: { number } = {}, {}
+    for _, cat in ipairs(cats) do
+        for _, s in ipairs(cat.spots) do
+            if not found[s.id] and not s.nowhere then
+                local dx, dy = s.x - px, s.y - py
+                s.dist = math.sqrt(dx * dx + dy * dy)
+                local ring = math.min(s.dist // 100, 400) + 1
+                rings[ring] = (rings[ring] or 0) + 1
+                table.insert(all, s)
+            end
+        end
+    end
+    local sum, last = 0, 0
+    while sum < math.min(ALL_MOST, #all) do
+        last += 1
+        sum += rings[last] or 0
+    end
+    local left: { Spot } = {}
+    for _, s in ipairs(all) do
+        if s.dist // 100 + 1 <= last or last > 400 then
+            table.insert(left, s)
+        end
+    end
+    table.sort(left, function(a: Spot, b: Spot)
+        return if a.dist == b.dist then a.id < b.id else a.dist < b.dist
+    end)
+    local at, spots = {}, {}
+    for i = 1, math.min(ALL_MOST, #left) do
+        spots[i] = left[i]
+        for _, v in ipairs({ left[i].x, left[i].y, left[i].z, set.size }) do
+            table.insert(at, v)
+        end
+    end
+    all_x, all_y, all_fit = px, py, #all <= ALL_MOST
+    if #spots > 0 then
+        shade(ALL, "Everything for 100%", at, spots[1].cat, spots, true)
+    else
+        unshade(ALL)
+        UI.notify(L("All found."), { title = L("Everything for 100%") })
+    end
+end
+
+local function clear_map()
+    for _, s in ipairs(table.clone(shades)) do
+        if s.key ~= "look" and s.key ~= "tour" then
+            unshade(s.key)
+        end
+    end
+end
+
+-- The lists on the map are kept for the next time the game starts.
+local function remember()
+    local out = {}
+    for _, s in ipairs(shades) do
+        if s.key == ALL then
+            table.insert(out, ALL)
+        elseif string.sub(s.key, 1, 5) == "list-" then
+            table.insert(out, s.cat.id .. ":" .. (s.view or 1))
+        end
+    end
+    vise.storage.set("on_map", table.concat(out, "\n"))
+end
+
+local bring_back = 4 -- looks, 5 seconds apart: the game's own counts come in first
+local function bring_lists_back()
+    if bring_back == 0 or not has_pos then
+        return
+    end
+    bring_back -= 1
+    local saved = vise.storage.get("on_map")
+    if bring_back > 0 or type(saved) ~= "string" then
+        return
+    end
+    for line in string.gmatch(saved, "[^\n]+") do
+        local id, view = string.match(line, "^(%a+):([123])$")
+        local cat = by_id[id or ""]
+        if line == ALL and shade_index(ALL) == nil then
+            shade_everything()
+        elseif cat ~= nil and not cat.areas and shade_index("list-" .. cat.id) == nil then
+            shade_list(cat, tonumber(view) :: number)
+        end
+    end
+end
+
+-- Draws again what the settings change: all of them, or the one with this spot.
+local function shade_again(only: Spot?)
+    for _, s in ipairs(table.clone(shades)) do
+        if s.key == ALL then
+            shade_everything()
+        elseif string.sub(s.key, 1, 5) == "list-" and (only == nil or only.cat == s.cat) then
+            shade_list(s.cat, s.view or 1)
+        end
+    end
+end
+
 -- Loading a save takes our areas away: put them back. Found spots lose theirs.
 local function keep_shades()
     for _, s in ipairs(table.clone(shades)) do
@@ -1079,6 +1216,8 @@ local function keep_shades()
             unshade("look")
         elseif redo then
             shade_list(s.cat, s.view or 1)
+        elseif s.key == ALL and not all_fit and math.abs(px - all_x) + math.abs(py - all_y) > ALL_MOVED then
+            shade_everything()
         elseif s.ids[1] ~= nil then
             local ok, x, y = pcall(vise.native.call, "MAP::GET_BLIP_COORDS", "i32->v3", s.ids[1])
             if ok and x == 0 and y == 0 then
@@ -1233,11 +1372,7 @@ end
 
 -- The hint area has changed, or one spot (s) was shown or hidden again: everything on the map follows.
 local function hints_changed(s: Spot?)
-    for _, a in ipairs(table.clone(shades)) do
-        if string.sub(a.key, 1, 5) == "list-" and (s == nil or s.cat == a.cat) then
-            shade_list(a.cat, a.view or 1)
-        end
-    end
+    shade_again(s)
     local t = tour
     if t ~= nil then
         if s == nil or t.stops[t.i] == s then
@@ -1251,61 +1386,142 @@ local function hints_changed(s: Spot?)
     end
 end
 
--- Nearby alerts -----------------------------------------------------------------------------
+-- Minimap ---------------------------------------------------------------------------------
+-- The closest collectibles still to find, as small pins that follow the player, and a message about each.
 
-local ALERT_CATS = { "waink", "card", "doubloon", "ocio", "watch", "playlist", "style", "book", "flamingo", "underwater", "tag", "mural", "art", "kirk", "wyman" }
-local ALERT_PAUSE = 15 -- seconds between two alerts
+local NEAR_CATS = { "waink", "card", "doubloon", "ocio", "watch", "playlist", "style", "book", "flamingo", "underwater", "tag", "mural", "art", "kirk", "wyman" }
+local MINI_MOST = 20 -- pins at once
+local SAY_PAUSE = 15 -- seconds between two messages
 local told: { [string]: boolean } = {}
-local alert_age = 0
+local say_age = 0
+local mini: { [string]: { id: number, x: number, y: number, z: number } } = {} -- by spot
+local mini_best: { Spot } = {} -- what is on the minimap, the closest first
+local mini_wait, mini_n = 0, -1
 
-local function near_alert(menu_open: boolean)
-    alert_age += 1 -- called twice a second
-    if set.alert == 0 or menu_open or not has_pos or alert_age < ALERT_PAUSE * 2 then
+local function near_say(menu_open: boolean)
+    say_age += 1 -- called twice a second
+    if not set.say or menu_open or not has_pos or say_age < SAY_PAUSE * 2 then
         return
     end
-    local best, best_d, best_cat = nil :: Spot?, set.alert, nil :: any
-    for _, id in ipairs(ALERT_CATS) do
-        local cat = by_id[id]
-        for _, s in ipairs(if cat ~= nil then cat.spots else {}) do
-            local dx, dy = s.x - px, s.y - py
-            if dx < best_d and dx > -best_d and dy < best_d and dy > -best_d and not found[s.id] and not told[s.id] and s ~= target then
-                local d = math.sqrt(dx * dx + dy * dy)
-                if d < best_d then
-                    best, best_d, best_cat = s, d, cat
-                end
+    for _, s in ipairs(mini_best) do
+        if not told[s.id] and not found[s.id] and s ~= target then
+            told[s.id] = true
+            say_age = 0
+            UI.notify(if vague(s) then F("%s is close. Look around.", s.name) else s.name .. ", " .. where(s), { title = L(s.cat.name) })
+            log("nearby: " .. s.id)
+            return
+        end
+    end
+end
+
+local function mini_clear()
+    for _, p in pairs(mini) do
+        PINS.remove(p.id)
+    end
+    table.clear(mini)
+    table.clear(mini_best)
+end
+
+-- What they are picked from: the lists that are on the map, as these pins show there too. With none, every kind.
+local function mini_from(): { { Spot } }
+    local out = {}
+    for _, s in ipairs(shades) do
+        if s.key == ALL then
+            table.insert(out, s.spots or {})
+        elseif string.sub(s.key, 1, 5) == "list-" and s.view ~= 2 then
+            table.insert(out, s.cat.spots)
+        end
+    end
+    if #out == 0 then
+        for _, id in ipairs(NEAR_CATS) do
+            if by_id[id] ~= nil then
+                table.insert(out, by_id[id].spots)
             end
         end
     end
-    if best ~= nil then
-        told[best.id] = true
-        alert_age = 0
-        UI.notify(if vague(best) then F("%s is close. Look around.", best.name) else best.name .. ", " .. where(best), { title = L(best_cat.name) })
-        log("nearby: " .. best.id)
+    return out
+end
+
+local function mini_tick() -- twice a second; works on every fourth
+    mini_wait += 1
+    if mini_wait < 4 then
+        return
+    end
+    mini_wait = 0
+    local most = MINI_MOST
+    if set.reach == 0 or not has_pos then
+        if next(mini) ~= nil then
+            mini_clear()
+            log("minimap: off")
+        end
+        mini_n = -1
+        return
+    end
+    -- the closest ones, in order
+    local reach = set.reach * set.reach
+    local best: { Spot }, far = {}, {} :: { number }
+    for _, from in ipairs(mini_from()) do
+        for _, s in ipairs(from) do
+            local dx, dy = s.x - px, s.y - py
+            local d = dx * dx + dy * dy
+            local n = #best
+            if d <= reach and (n < most or d < far[n]) and not found[s.id] and not s.nowhere and table.find(best, s) == nil then
+                local i = n + 1
+                while i > 1 and far[i - 1] > d do
+                    i -= 1
+                end
+                table.insert(best, i, s)
+                table.insert(far, i, d)
+                best[most + 1], far[most + 1] = nil, nil
+            end
+        end
+    end
+    mini_best = best
+    local keep: { [string]: boolean } = {}
+    for _, s in ipairs(best) do
+        local x, y = place(s)
+        local was = mini[s.id]
+        keep[s.id] = true
+        if was ~= nil and (was.x ~= x or was.y ~= y or PINS.gone(was.id)) then -- shown exactly now, or a save was loaded
+            PINS.remove(was.id)
+            mini[s.id], was = nil, nil
+        end
+        if was == nil and not PINS.ready(s.cat.id, false) then
+            mini_wait = 4 -- its icon is made the next time, half a second from now
+        elseif was == nil then
+            local id = pin(s.cat, s.name, false, x, y, s.z, if vague(s) then set.hint else 1)
+            if id ~= nil then
+                PINS.far(id)
+                mini[s.id] = { id = id, x = x, y = y, z = s.z }
+            end
+        end
+    end
+    for id, p in pairs(mini) do
+        if not keep[id] then
+            PINS.remove(p.id)
+            mini[id] = nil
+        end
+    end
+    if mini_n ~= set.reach then
+        mini_n = set.reach
+        log(string.format("minimap: within %d m, %d close", mini_n, #best))
     end
 end
 
 -- The menu -------------------------------------------------------------------------------
 
-local X, Y, W = 48, 44, 620
-local ROW_H = 58
-local HEAD_H = 128
-local ROWS = 12
-local SPOT_ROWS = 10 -- in a list: leaves room for the notes, and for what VISE can draw in a frame
-local H = HEAD_H + ROW_H * ROWS + 148
+local X, Y, W = 48, 44, 640
+local ROW_H = 54
+local HEAD_H = 150
+local ROWS = 10 -- at once; longer pages and lists scroll
+local H = HEAD_H + ROW_H * ROWS + 140
 local PAD = 28
+local ENOUGH = 355 -- pieces, of the 360 that fit in a frame: past this, bars and marks are left out
 
-local C = {
-    panel = { 24, 18, 38, 0.95 },
-    head = { 72, 30, 92, 0.95 },
-    pink = { 255, 92, 158, 1 },
-    teal = { 64, 220, 200, 1 },
-    gold = { 255, 206, 84, 1 },
-    text = { 246, 240, 250, 1 },
-    soft = { 176, 164, 190, 1 },
-    ink = { 28, 18, 40, 1 },
-    track = { 255, 255, 255, 0.12 },
-    line = { 255, 255, 255, 0.07 },
-}
+local C = LOOK.colours
+-- The icon of each page, and of the lines that are not a list.
+local PAGE_ICONS = { ["What Next"] = "nextup", ["Story & Tasks"] = "story", Exploration = "explore", Activities = "activities", Discovery = "discover",
+    Stunts = "stunts", Extras = "extras", More = "more", Map = "map", Settings = "gear" }
 
 -- PS5 has no game notices for us, so the messages are drawn here: one at a time, under the money. They wait while the
 -- menu is open, because the game shows only so many pieces in a frame.
@@ -1334,10 +1550,9 @@ if PS5 then
         local top = if m.title ~= "" then 48 else 16
         local x, y = Draw.width() - w - 48, 150
         Draw.set_alpha(math.clamp(math.min(m.age, m.time - m.age) / 0.25, 0, 1))
-        Draw.rect(x, y, w, top + h + 16, C.panel)
-        Draw.rect(x, y, 6, top + h + 16, C.pink)
+        LOOK.pill(x, y, w, top + h + 16, C.panel)
         if m.title ~= "" then
-            Draw.text(m.title, x + 26, y + 14, { size = 22, color = C.pink, face = "bold", max_width = w - 48 })
+            Draw.text(m.title, x + 26, y + 14, { size = 22, color = C.accent, face = "bold", max_width = w - 48 })
         end
         Draw.text(m.body, x + 26, y + top, { size = 24, color = C.text, wrap = w - 48 })
         Draw.set_alpha(1)
@@ -1351,6 +1566,7 @@ local filter = 1
 local page_i, line_i, spot_i, top_row = 1, 1, 1, 1
 local list: { Spot } = {}
 local age = 0
+local page_top = 1 -- where the page was, while a list is open
 local near_line: any, near_text = nil, "" -- the closest spot of the line picked
 
 local function build_list()
@@ -1374,8 +1590,8 @@ local function build_list()
 end
 
 local function keep_in_view(i: number, n: number)
-    top_row = math.clamp(top_row, math.max(1, i - SPOT_ROWS + 1), i)
-    top_row = math.clamp(top_row, 1, math.max(1, n - SPOT_ROWS + 1))
+    top_row = math.clamp(top_row, math.max(1, i - ROWS + 1), i)
+    top_row = math.clamp(top_row, 1, math.max(1, n - ROWS + 1))
 end
 
 function screen._opened(self: any)
@@ -1385,7 +1601,9 @@ function screen._opened(self: any)
     read_pages()
     sort_next()
     line_i = math.min(line_i, #PAGES[page_i].lines)
-    if open_cat ~= nil then
+    if open_cat == nil then
+        keep_in_view(line_i, #PAGES[page_i].lines)
+    else
         build_list()
     end
 end
@@ -1500,6 +1718,22 @@ local function on_map(cat: any): boolean
     return i ~= nil and shades[i].view == filter
 end
 
+-- Does any spot of the list have a place?
+local function placed(cat: any): boolean
+    if cat.placed == nil then
+        cat.placed = false
+        for _, s in ipairs(cat.spots) do
+            cat.placed = cat.placed or not s.nowhere
+        end
+    end
+    return cat.placed
+end
+
+-- Can this list go on the map as a whole?
+local function can_map(cat: any): boolean
+    return not cat.areas and cat ~= near_cat and placed(cat)
+end
+
 function screen.update(_self: any, dt: number): boolean
     age += dt
     news_age += dt
@@ -1508,19 +1742,23 @@ function screen.update(_self: any, dt: number): boolean
         line_i = step(line_i, #lines)
         local line = lines[line_i]
         local cat = by_id[line.cat or ""]
-        if line.action == "report" and Input.pressed("accept") then
-            report()
+        if line.action ~= nil and Input.pressed("accept") then
+            if line.action == "report" then
+                report()
+            elseif line.action == "clear" then
+                clear_map()
+            elseif not unshade(ALL) then
+                shade_everything()
+            end
+            remember()
+            read_line(line)
         elseif line.set ~= nil and (Input.pressed("accept") or Input.pressed("right") or Input.pressed("left")) then
             change(line.set, if Input.pressed("left") then -1 else 1)
             read_line(line)
             if line.set.id == "hint" then
                 hints_changed(nil)
             elseif line.set.id == "shown" or line.set.id == "size" then
-                for _, s in ipairs(table.clone(shades)) do
-                    if string.sub(s.key, 1, 5) == "list-" then
-                        shade_list(s.cat, s.view or 1)
-                    end
-                end
+                shade_again(nil)
             end
         elseif Input.pressed("tab_left") or Input.pressed("tab_right") then
             page_i = (page_i - 1 + (if Input.pressed("tab_right") then 1 else -1)) % #PAGES + 1
@@ -1536,10 +1774,17 @@ function screen.update(_self: any, dt: number): boolean
             end
         elseif Input.pressed("accept") and cat ~= nil then
             open_cat = cat
+            page_top = top_row
             spot_i, top_row = 1, 1
             build_list()
         elseif Input.pressed("accept") and line.cat == nil and line.hint ~= nil then
             UI.notify(L(line.hint), { title = L(line.name) }) -- a count with no list behind it
+        elseif cat ~= nil and can_map(cat) and switched("left") then
+            if not unshade("list-" .. cat.id) then
+                unshade(ALL) -- only what is picked
+                shade_list(cat, 1)
+            end
+            remember()
         elseif Input.pressed("extra") and cat ~= nil then
             go_nearest(cat)
         elseif Input.pressed("alt") then
@@ -1552,13 +1797,16 @@ function screen.update(_self: any, dt: number): boolean
         elseif Input.pressed("back") then
             return false
         end
+        if open_cat == nil then
+            keep_in_view(line_i, #PAGES[page_i].lines)
+        end
         return true
     end
     spot_i = step(spot_i, #list)
     local s = list[spot_i]
     if Input.pressed("back") then
         open_cat = nil
-        top_row = 1
+        top_row = page_top
         return true
     elseif Input.pressed("tab_left") or Input.pressed("tab_right") then
         filter = (filter - 1 + (if Input.pressed("tab_right") then 1 else -1)) % #FILTERS + 1
@@ -1573,12 +1821,14 @@ function screen.update(_self: any, dt: number): boolean
             distance(s)
             set_target(s)
         end
-    elseif switched("left") and not open_cat.areas and open_cat ~= near_cat then
+    elseif can_map(open_cat) and switched("left") then
         if on_map(open_cat) then
             unshade("list-" .. open_cat.id)
         else
+            unshade(ALL)
             shade_list(open_cat, filter)
         end
+        remember()
     elseif s ~= nil and switched("right") and (s.code ~= nil or (set.hint > 0 and s.cat.hidden and not found[s.id])) then
         revealed[s.id] = if revealed[s.id] then nil else true
         hints_changed(s)
@@ -1612,80 +1862,149 @@ function screen.update(_self: any, dt: number): boolean
     return true
 end
 
--- Does any spot of the list have a place?
-local function placed(cat: any): boolean
-    if cat.placed == nil then
-        cat.placed = false
-        for _, s in ipairs(cat.spots) do
-            cat.placed = cat.placed or not s.nowhere
-        end
-    end
-    return cat.placed
-end
-
-local function bar(x: number, y: number, w: number, part: number, full: boolean)
+local function bar(x: number, y: number, w: number, part: number)
     Draw.rect(x, y, w, 4, C.track)
     if part > 0 then
-        Draw.rect(x, y, math.max(3, w * math.min(1, part)), 4, if full then C.teal else C.pink)
+        Draw.rect(x, y, math.max(4, w * math.min(1, part)), 4, if part >= 0.9999 then C.good else C.accent)
     end
 end
 
 local function star(x: number, y: number, size: number, c: any)
-    if not Draw.icon("star", x, y, size, size, c) then
+    if not LOOK.icon("nextup", x, y, size, c) then
         Draw.rect(x + size * 0.2, y + size * 0.2, size * 0.6, size * 0.6, c, 45)
     end
 end
 
--- part: how full the row's bar is (nil: no bar).
-local function row(n: number, label: string, value: string, on: boolean, mark: boolean, dim: boolean, part: number?, starred: boolean?)
-    local y = Y + HEAD_H + (n - 1) * ROW_H
-    if on then
-        Draw.rect(X, y, W, ROW_H, C.pink)
-    end
-    local colour = if on then C.ink elseif dim then C.soft else C.text
-    local tx = X + PAD
-    if mark then
-        Draw.shape("circle", tx, y + ROW_H / 2 - 6, 12, 12, if on then C.ink else C.teal)
-        tx += 24
-    end
-    local up = if part ~= nil then 6 else 0
-    if part ~= nil then
-        if starred then
-            star(X + PAD - 4, y + 12, 26, if on then C.ink else C.gold)
-        end
-        tx += 32
-        local bx, bw = X + PAD + 32, W - PAD * 2 - 32
-        Draw.rect(bx, y + ROW_H - 12, bw, 4, if on then { 28, 18, 40, 0.3 } else C.track)
-        if part > 0 then
-            Draw.rect(bx, y + ROW_H - 12, math.max(3, bw * part), 4, if on then C.ink elseif part >= 0.9999 then C.teal else C.pink)
+-- The rows. The writing goes first, then the icons of all rows, then their bars, then the marks: a full frame then
+-- misses a mark, not a name.
+type Row = { label: string, value: string, icon: string?, on: boolean, dim: boolean?, done: boolean?, part: number?, marks: { { any } }?, set: boolean? }
+local function letters(s: string): number
+    return #(string.gsub(s, "%s", ""))
+end
+local function rows(a: { Row })
+    -- Every letter is a piece. When they would not all fit, the longest names get shorter, so that none is missing;
+    -- the one picked stays whole.
+    local room = ENOUGH - Draw.count() - 3 -- the row picked is three
+    local long = 0
+    for _, l in ipairs(a) do
+        room -= (if l.done and not l.on then 1 else letters(l.value)) + 1 + (if l.set and l.on then 2 else 0) + (if (l.part or 0) > 0 then 1 else 0)
+        if l.on then
+            room -= letters(l.label)
+        else
+            long = math.max(long, letters(l.label))
         end
     end
-    Draw.text(value, X + W - PAD, y + 17 - up, { size = 22, color = if on then C.ink else C.soft, align = "right" })
-    Draw.text(label, tx, y + 15 - up, { size = 25, color = colour, max_width = W - PAD * 2 - 190 - (tx - X - PAD) })
+    while long > 8 do
+        local sum = 0
+        for _, l in ipairs(a) do
+            sum += if l.on then 0 else math.min(letters(l.label), long)
+        end
+        if sum <= room then
+            break
+        end
+        long -= 1
+    end
+    for _, l in ipairs(a) do
+        if not l.on and letters(l.label) > long then
+            local s = l.label
+            while letters(s) > long - 2 do
+                s = string.sub(s, 1, -2)
+            end
+            l.label = (string.gsub(string.gsub(s, "[\xC2-\xDF]$", ""), "[%s%(]+$", "")) .. ".." -- not half a letter
+        end
+    end
+    local later: { { () -> () } } = { {}, {}, {}, {} }
+    for n, l in ipairs(a) do
+        local y = Y + HEAD_H + (n - 1) * ROW_H
+        local on = l.on
+        local up = if l.part ~= nil then 5 else 0
+        local tx, right = X + PAD + 44, X + W - PAD
+        if on then
+            LOOK.pill(X + 12, y + 1, W - 24, ROW_H - 2, C.accent)
+        end
+        local w = 24
+        if l.done and not on then -- a tick says it all
+            table.insert(later[1], function()
+                LOOK.icon("check", right - 24, y + 13 - up, 24, C.good)
+            end)
+        elseif l.set and on then
+            LOOK.icon("forth", right - 16, y + 18, 18, C.ink)
+            w = Draw.text(l.value, right - 24, y + 15, { size = 22, color = C.ink, align = "right", face = "bold" })
+            LOOK.icon("back", right - 24 - w - 24, y + 18, 18, C.ink)
+            w += 48
+        elseif l.value ~= "" then
+            w = Draw.text(l.value, right, y + 16 - up, { size = 22, color = if on then C.ink elseif l.set then C.accent else C.soft, align = "right" })
+        end
+        local marks = l.marks or {}
+        local lw = Draw.text(l.label, tx, y + 13 - up, { size = 25, color = if on then C.ink elseif l.dim then C.soft else C.text,
+            max_width = right - tx - w - 16 - #marks * 26 })
+        if l.icon ~= nil then
+            table.insert(later[1], function()
+                LOOK.icon(l.icon :: string, X + PAD, y + 11, 32, if on then C.ink elseif l.dim then C.soft else C.accent)
+            end)
+        end
+        local part = l.part
+        if part ~= nil then
+            if part > 0 then
+                table.insert(later[2], function()
+                    Draw.rect(tx, y + ROW_H - 12, math.max(4, (right - tx) * part), 4, if on then C.ink elseif part >= 0.9999 then C.good else C.accent)
+                end)
+            end
+            table.insert(later[4], function()
+                Draw.rect(tx + (right - tx) * part, y + ROW_H - 12, (right - tx) * (1 - part), 4, if on then { C.ink[1], C.ink[2], C.ink[3], 0.25 } else C.track)
+            end)
+        end
+        for i, m in ipairs(marks) do
+            table.insert(later[3], function()
+                LOOK.icon(m[1], tx + lw + 8 + (i - 1) * 26, y + 16 - up, 20, if on then C.ink else m[2])
+            end)
+        end
+    end
+    for _, kind in ipairs(later) do
+        for _, f in ipairs(kind) do
+            if Draw.count() >= ENOUGH then
+                return
+            end
+            f()
+        end
+    end
+end
+
+-- Where the rows shown are in a longer page or list.
+local function scroll_bar(n: number)
+    if n > ROWS then
+        local track = ROWS * ROW_H
+        local h = math.max(30, track * ROWS / n)
+        Draw.rect(X + W - 7, Y + HEAD_H + (track - h) * (top_row - 1) / (n - ROWS), 4, h, C.soft)
+    end
 end
 
 -- A button's name; with PlayStation names its symbol. Returns the width. Outlines are a shape with a smaller one on
 -- top: the game draws a limited number of pieces.
 local function button_name(action: string, x: number, y: number): number
+    if action == "left" then -- an arrow: the same on keys and pads
+        LOOK.icon("back", x, y + 3, 18, C.accent)
+        return 18
+    end
     local name = Input.name(action)
     local ps = glyphs_now == "ps" and Input.device() == "pad"
     if ps and name == "Square" then
-        Draw.rect(x, y + 4, 16, 16, C.pink)
+        Draw.rect(x, y + 4, 16, 16, C.accent)
         Draw.rect(x + 2.5, y + 6.5, 11, 11, C.panel)
         return 16
     elseif ps and name == "Triangle" then
-        Draw.shape("tri_down", x - 2, y - 3, 22, 30, C.pink, 180)
+        Draw.shape("tri_down", x - 2, y - 3, 22, 30, C.accent, 180)
         Draw.shape("tri_down", x + 3, y + 5, 12, 16, C.panel, 180)
         return 18
     elseif ps and name == "O" then
-        Draw.shape("circle", x, y + 3, 18, 18, C.pink)
+        Draw.shape("circle", x, y + 3, 18, 18, C.accent)
         Draw.shape("circle", x + 2.5, y + 5.5, 13, 13, C.panel)
         return 18
     end
     if ps and action == "accept" then
-        return Draw.text(name, x, y - 5, { size = 30, color = C.pink, face = "bold" }) -- a small sign in this font
+        return Draw.text(name, x, y - 5, { size = 30, color = C.accent, face = "bold" }) -- a small sign in this font
     end
-    return Draw.text(name, x, y, { size = 20, color = C.pink, face = "bold" })
+    return Draw.text(name, x, y, { size = 20, color = C.accent, face = "bold" })
 end
 
 local function hints(a: { { string } })
@@ -1698,39 +2017,91 @@ local function hints(a: { { string } })
     end
 end
 
-function screen.draw(_self: any, _top: boolean)
-    Draw.set_alpha(math.min(1, age / 0.12))
-    Draw.rect(X, Y, W, H, C.panel)
-    Draw.rect(X, Y, W, HEAD_H - 10, C.head)
-    Draw.rect(X, Y, 6, HEAD_H - 10, C.pink)
+-- The icon of a line: its list's, or one for what it is.
+local LINE_ICONS = { Story = "story", ["Optional Tasks"] = "story", ["Narcotics Fenced"] = "drug", ["Jewelry Fenced"] = "watch", ["Marked Bills"] = "payday",
+    ["Vehicles Fenced"] = "vehicle", Stunts = "stunts", ["All Stunts"] = "stunts", Challenges = "activities", ["Vaults Hit"] = "safe",
+    ["Everything for 100%"] = "nextup", ["Clear the Map"] = "map", ["Report a Problem"] = "egg",
+    pad = "arcade", go_on = "race", tour = "explore", theme = "art", lang = "book", reach = "near", say = "range", hint = "discover", shown = "card", size = "golf" }
+local function line_icon(l: any): string
+    return LINE_ICONS[if l.set ~= nil then l.set.id else l.name] or (if l.cat == "near" then "near" elseif l.cat ~= nil then l.cat elseif l.set ~= nil then "gear" else "check")
+end
+
+-- The top: the pages, or the views of a list; then the title, a count and its bar.
+local function head()
     local cat = open_cat
+    LOOK.panel(X, Y, W, H, HEAD_H - 8)
+    local ty = Y + 14
+    local key = { size = 18, color = C.soft, face = "bold" }
+    local w1 = Draw.text(Input.name("tab_left"), X + PAD, ty + 7, key)
+    local w2 = Draw.text(Input.name("tab_right"), X + W - PAD, ty + 7, { size = 18, color = C.soft, face = "bold", align = "right" })
+    local from, to = X + PAD + w1 + 12, X + W - PAD - w2 - 12
+    local n = if cat == nil then #PAGES else #FILTERS
+    local step_w = (to - from) / n
+    for i = 1, n do
+        local x, on = from + (i - 1) * step_w, i == (if cat == nil then page_i else filter)
+        if on then
+            LOOK.pill(x + 2, ty, step_w - 4, 34, C.accent)
+        end
+        local c = if on then C.ink else C.soft
+        if cat == nil then
+            LOOK.icon(PAGE_ICONS[PAGES[i].name], x + step_w / 2 - 12, ty + 5, 24, c)
+        else
+            Draw.text(L(FILTERS[i]), x + step_w / 2, ty + 5, { size = 20, color = c, align = "center", face = "bold" })
+        end
+    end
     local title, right, part
+    local tx = X + PAD
     if cat ~= nil then
-        title, right, part = L(cat.name), string.format("%d / %d", cat.found, cat.total), cat.found / cat.total
+        title, right, part = L(cat.name), string.format("%d/%d", cat.found, cat.total), cat.found / math.max(1, cat.total)
+        if LOOK.icon(if cat == near_cat then "near" else cat.id, tx, Y + 66, 40, C.accent) then
+            tx += 52
+        end
     else
         title = L(PAGES[page_i].name)
         right = if overall ~= nil then string.format("%.1f%%", overall) else "-"
         part = (overall or 0) / 100
     end
-    Draw.text(string.upper(title), X + PAD, Y + 22, { size = 44, color = C.text, face = "condensed" })
-    Draw.text(right, X + W - PAD, Y + 34, { size = 26, color = C.teal, align = "right", face = "bold" })
-    bar(X + PAD, Y + 92, W - PAD * 2, part, part >= 0.9999)
+    local w = Draw.text(right, X + W - PAD, Y + 70, { size = 30, color = C.good, align = "right", face = "bold" })
+    Draw.text(string.upper(title), tx, Y + 62, { size = 42, color = C.text, face = "condensed", max_width = X + W - PAD - tx - w - 16 })
+    bar(X + PAD, Y + 122, W - PAD * 2, part)
+end
 
+function screen.draw(_self: any, _top: boolean)
+    Draw.set_alpha(math.min(1, age / 0.12))
+    head()
+    local cat = open_cat
+    local shown: { Row } = {}
     local foot = Y + HEAD_H + ROWS * ROW_H + 12
+    Draw.rect(X + PAD, foot - 6, W - PAD * 2, 1, C.line)
     if cat == nil then
         local lines = PAGES[page_i].lines
-        for i, l in ipairs(lines) do
-            row(i, L(l.name), L(l.value or "-"), i == line_i, target ~= nil and target.cat.id == l.cat, l.done == true,
-                if l.set ~= nil or l.action ~= nil then nil else l.part or 0, l.pct ~= nil)
+        for i = top_row, math.min(#lines, top_row + ROWS - 1) do
+            local l = lines[i]
+            local plain = l.set ~= nil or l.action ~= nil
+            local marks = {}
+            if l.pct ~= nil and PAGES[page_i] ~= next_page then
+                table.insert(marks, { "nextup", C.gold })
+            end
+            if l.cat ~= nil and (shade_index("list-" .. l.cat) ~= nil) then
+                table.insert(marks, { "map", C.good })
+            end
+            if target ~= nil and target.cat.id == l.cat then
+                table.insert(marks, { "near", C.good })
+            end
+            table.insert(shown, { label = L(l.name), value = L(l.value or "-"), icon = line_icon(l), on = i == line_i, dim = l.done == true,
+                done = l.done == true, part = if plain then nil else l.part or 0, marks = marks, set = l.set ~= nil })
         end
+        scroll_bar(#lines)
         local l = lines[line_i]
         if news ~= "" and news_age < 12 then
-            Draw.text(news, X + PAD, foot, { size = 20, color = C.teal, wrap = W - PAD * 2 - 52 })
+            Draw.text(news, X + PAD, foot, { size = 20, color = C.good, wrap = W - PAD * 2 })
         else
+            local tx = X + PAD
             if l.pct ~= nil then
-                star(X + PAD - 4, foot - 1, 24, C.gold)
+                star(tx, foot + 1, 20, C.gold)
+                tx += 28
             end
-            Draw.text(L(l.hint), X + PAD + 28, foot, { size = 20, color = C.soft, wrap = W - PAD * 2 - 80 })
+            Draw.text(L(l.hint), tx, foot, { size = 20, color = C.soft, wrap = X + W - PAD - tx })
         end
         local c = by_id[l.cat or ""]
         if c ~= nil then
@@ -1738,18 +2109,17 @@ function screen.draw(_self: any, _top: boolean)
                 near_line, near_text = l, ""
                 local s = nearest(c)
                 if s ~= nil and has_pos then
-                    near_text = F("Closest: %s, %s", s.name, where(s))
+                    near_text = fold(F("Closest: %s, %s", s.name, where(s)))
                 end
             end
-            Draw.text(near_text, X + PAD + 28, Y + H - 76, { size = 20, color = C.text, max_width = W - PAD * 2 - 28 })
+            Draw.text(near_text, X + PAD, Y + H - 72, { size = 20, color = C.text, max_width = W - PAD * 2 })
         end
-        Draw.text(string.format("%d/%d", page_i, #PAGES), X + W - PAD, foot, { size = 20, color = C.soft, align = "right" })
         if l.action ~= nil then
-            hints({ { "accept", "Save" }, { "tab_right", "Page" }, { "back", "Close" } })
+            hints({ { "accept", if l.action == "report" then "Save" elseif l.action == "clear" then "Clear" else "Change" }, { "back", "Close" } })
         elseif l.set ~= nil then
-            hints({ { "accept", "Change" }, { "tab_right", "Page" }, { "back", "Close" } })
+            hints({ { "accept", "Change" }, { "back", "Close" } })
         elseif l.page ~= nil then
-            hints({ { "accept", "Open" }, { "tab_right", "Page" }, { "back", "Close" } })
+            hints({ { "accept", "Open" }, { "back", "Close" } })
         elseif l.cat ~= nil then
             local h = { { "accept", "Open" } }
             if near_text ~= "" then
@@ -1760,36 +2130,34 @@ function screen.draw(_self: any, _top: boolean)
             elseif near_text ~= "" and not c.areas and c ~= near_cat then
                 table.insert(h, { "alt", "Tour" })
             end
-            table.insert(h, { "tab_right", "Page" })
+            if can_map(c) then
+                table.insert(h, { "left", if shade_index("list-" .. c.id) ~= nil then "Remove" else "Map" })
+            end
             table.insert(h, { "back", "Close" })
             hints(h)
         else
-            hints({ { "tab_right", "Page" }, { "back", "Close" } })
+            hints({ { "back", "Close" } })
         end
+        rows(shown)
         return
     end
-    foot = Y + HEAD_H + SPOT_ROWS * ROW_H + 12
-    for n = 1, math.min(SPOT_ROWS, #list) do
-        local i = top_row + n - 1
+    for i = top_row, math.min(#list, top_row + ROWS - 1) do
         local s = list[i]
-        if s ~= nil then
-            row(n, s.name, where(s), i == spot_i, going(s) or (s.areas ~= nil and shade_index(s.id) ~= nil), found[s.id] == true)
-        end
+        local icon = if going(s) then "near" elseif s.areas ~= nil and shade_index(s.id) ~= nil then "map"
+            elseif filter == 3 and found[s.id] then "check" else s.cat.id
+        table.insert(shown, { label = fold(s.name), value = where(s), icon = icon, on = i == spot_i, dim = found[s.id] == true })
     end
     if #list == 0 then
         Draw.text(L(if filter == 1 then "All found." else "Nothing here yet."), X + PAD, Y + HEAD_H + 20, { size = 25, color = C.soft })
     end
-    if #list > SPOT_ROWS then
-        local track = SPOT_ROWS * ROW_H
-        local h = math.max(30, track * SPOT_ROWS / #list)
-        Draw.rect(X + W - 5, Y + HEAD_H + (track - h) * (top_row - 1) / (#list - SPOT_ROWS), 5, h, C.track)
+    scroll_bar(#list)
+    if #list > 0 then
+        Draw.text(F("%d of %d", spot_i, #list), X + PAD, Y + H - 72, { size = 20, color = C.soft })
     end
-    Draw.text(string.format("%s %s  %s", Input.name("tab_left") .. " " .. Input.name("tab_right"), L(FILTERS[filter]),
-        if #list > 0 then F("%d of %d", spot_i, #list) else ""), X + PAD, Y + H - 80, { size = 20, color = C.soft })
-    if not cat.areas and cat ~= near_cat and placed(cat) then
+    if can_map(cat) then
         local on = on_map(cat)
         Draw.text(if on then L("On the map") .. "  " .. L(DPAD.left) .. " " .. L("Remove") else L(DPAD.left) .. " " .. L("Show on map"),
-            X + W - PAD, Y + H - 80, { size = 20, color = if on then C.teal else C.soft, align = "right" })
+            X + W - PAD, Y + H - 72, { size = 20, color = if on then C.good else C.soft, align = "right" })
     end
     local s = list[spot_i]
     if s ~= nil then
@@ -1807,20 +2175,23 @@ function screen.draw(_self: any, _top: boolean)
             note = (if cat == near_cat then L(s.cat.name) .. ". " else "") .. F("It is somewhere in a circle of %d m. Press %s to show the exact spot.", set.hint, L(DPAD.right))
         end
         if note ~= "" then
-            Draw.text(note, X + PAD, foot, { size = 20, color = C.text, wrap = W - PAD * 2 })
+            Draw.text(fold(note), X + PAD, foot, { size = 20, color = C.text, wrap = W - PAD * 2 })
         end
     end
     if cat.areas then
         hints({ { "accept", if s ~= nil and shade_index(s.id) ~= nil then "Hide areas" else "Show areas" },
             { "extra", if s ~= nil and target == s then "Clear" else "Route" }, { "alt", "Found" }, { "back", "Back" } })
+        rows(shown)
         return
     end
     if s ~= nil and s.nowhere then
         hints({ { "accept", if found[s.id] then "Not found" else "Found" }, { "back", "Back" } })
+        rows(shown)
         return
     end
     hints({ { "accept", if going(s) then "Clear" else "Route" },
         { "alt", if s ~= nil and found[s.id] then "Not found" else "Found" }, { "extra", "Nearest" }, { "back", "Back" } })
+    rows(shown)
 end
 
 -- The pad shortcut is read through the game's own controls first, so every pad
@@ -2075,11 +2446,13 @@ vise.on_tick(function(dt: number)
     sync_next(if target ~= nil then target.cat elseif tour ~= nil then tour.cat elseif here ~= nil then here.cat else nil)
     go_on()
     near_line = nil
-    near_alert(screen.is_open)
+    mini_tick()
+    near_say(screen.is_open)
     shade_check += 1
     if shade_check >= 10 then
         shade_check = 0
         keep_shades()
+        bring_lists_back()
     end
     if screen.is_open then
         read_pages()
@@ -2129,6 +2502,7 @@ vise.on_unload(function()
         for _, id in ipairs(leaving) do
             pcall(PINS.remove, id)
         end
+        pcall(mini_clear)
     end
     return PINS.sweep -- the PS5 version calls it until nothing is left
 end)

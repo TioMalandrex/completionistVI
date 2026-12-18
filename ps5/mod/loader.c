@@ -97,6 +97,9 @@ static const struct { uint32_t at; uint8_t n, code[16]; } SAME[] = {
 
 extern const uint8_t mod_bin[], mod_load[], mod_load_end[];
 
+#ifndef PLACE
+#define PLACE 7 // goes up when the letter sheet changes: an older version's is not used again
+#endif
 struct place { uint32_t magic, pid; uint64_t image, shared; }; // kept in DIR/running
 #ifdef HOST_TEST
 static int pid;
@@ -387,7 +390,7 @@ static int session(void) {
     FILE *f = fopen(DIR "/running", "rb");
     if (f) { if (fread(&p, sizeof p, 1, f) != 1) p.magic = 0; fclose(f); }
     uint64_t arena = 0, atlas = 0, magic = 0, next = LOCK, site = lock_call(PLAYER_PED_ID, LOCK, 0x40);
-    bool ours = p.magic >= 3 && p.magic <= 5 && p.pid == (uint32_t)pid && get(FIELD(magic), &magic, 8) && magic == SHARED_MAGIC;
+    bool ours = p.magic >= 3 && p.magic <= PLACE && p.pid == (uint32_t)pid && get(FIELD(magic), &magic, 8) && magic == SHARED_MAGIC;
     struct { uint32_t size, used, relocs, imports, entry, next_lock, back, shared; } h; // see pack.py
     memcpy(&h, mod_bin, sizeof h);
     if (h.size > IMAGE_ROOM) return stop("the mod is too big.");
@@ -448,13 +451,13 @@ static int session(void) {
     sh->pad_user = import("sceUserServiceGetInitialUser"); // without these the mod only knows what the game's controls say
     sh->pad_handle = import("scePadGetHandle");
     sh->pad_read = import("scePadReadState");
-    if (ours) { // its memory and its letter sheet stay in the game
+    if (ours) { // its memory stays in the game, and so does its letter sheet
         // p.shared is still the old one's: another version may keep it somewhere else.
         if (!get(FIELD(arena), &arena, 8) || !get(FIELD(atlas), &atlas, 8)) return stop("could not read the game.");
         sh->arena = arena;
-        sh->atlas = atlas;
+        sh->atlas = p.magic == PLACE ? atlas : 0;
     }
-    p.magic = 5;
+    p.magic = PLACE;
     p.shared = p.image + h.shared;
 
     uint8_t *check = malloc(h.size);

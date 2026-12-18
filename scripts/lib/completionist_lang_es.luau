@@ -110,10 +110,12 @@ return {
     ["Hidden things only get a small circle to search. Stuck? Press right on a spot in its list to see exactly where it is."] =
         "Lo escondido solo tiene un círculo pequeño para buscar. ¿Atascado? Pulsa derecha sobre un sitio de la lista para ver dónde está.",
     ["Routes and distances lead to the exact spot."] = "Las rutas y distancias llevan al sitio exacto.",
-    ["Nearby Alerts"] = "Avisos cercanos",
-    ["Shows a message when you come this close to a collectible you have not found yet."] = "Muestra un aviso cuando estás así de cerca de un coleccionable que aún no tienes.",
+    ["Nearby on Minimap"] = "Cercanos en el minimapa",
+    ["Nearby Messages"] = "Avisos de cercanos",
+    ["Collectibles you have not found yet show on the minimap, and on the map, when you are this close. Short: you still do the searching."] = "Los coleccionables que aún no tienes salen en el minimapa, y en el mapa, cuando estás así de cerca. Corto: la búsqueda sigue siendo tuya.",
+    ["A message too, when one of them comes on the minimap."] = "También un aviso cuando uno de ellos sale en el minimapa.",
+    ["Only the minimap, no messages."] = "Solo el minimapa, sin avisos.",
     ["Off"] = "No", ["On"] = "Sí",
-    ["No message when you pass a collectible you have not found yet."] = "Sin aviso al pasar junto a un coleccionable que aún no tienes.",
     ["Auto Next Destination"] = "Siguiente destino automático",
     ["When you find the spot you were sent to, the closest one of the same kind becomes your new destination."] =
         "Al encontrar el sitio, el más cercano del mismo tipo pasa a ser tu nuevo destino.",
@@ -166,4 +168,16 @@ return {
         "%d de %d encontrados. Los encontrados se ven pequeños y tenues.",
     ["The game's map only took %d of %d."] =
         "En el mapa del juego solo caben %d de %d.",
+    -- the map page and the themes
+    ["Everything for 100%"] = "Todo para el 100%",
+    ["The 200 closest spots that still count for 100%, from every list, on the game's map."] = "Los 200 lugares más cercanos que aún cuentan para el 100%, de todas las listas, en el mapa del juego.",
+    ["Clear the Map"] = "Limpiar el mapa",
+    ["Takes every list off the game's map. Your route stays."] = "Quita todas las listas del mapa del juego. Tu ruta se queda.",
+    ["Theme"] = "Tema",
+    ["The colours of this menu."] = "Los colores de este menú.",
+    ["Map"] = "Mapa",
+    ["Tide"] = "Marea",
+    ["Dusk"] = "Atardecer",
+    ["Paper"] = "Papel",
+    ["Night"] = "Noche",
 }

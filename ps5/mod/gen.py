@@ -77,7 +77,12 @@ def png(path):
 
 w, h, pixels = png(kit / "ui_kit_atlas.png")
 assert (w, h) == (2048, 1024)
-pixels = pixels[3::4]
+pixels = bytearray(pixels[3::4])
+# The menu's own picture goes into the empty rows under the letters (prelude.luau says where).
+aw, ah, art = png(mod / "lib" / "completionist_art.png")
+ART_AT = 920
+assert aw == w and ART_AT + ah <= h and not any(pixels[(ART_AT - 4) * w:]), "no room for the menu's picture"
+pixels[ART_AT * w:(ART_AT + ah) * w] = art[3::4]
 runs, i = bytearray(), 0
 while i < len(pixels):
     n = 1

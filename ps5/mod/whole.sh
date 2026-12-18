@@ -4,6 +4,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); b=$here/build; cd "$here"
 g++ -O1 -g -std=c++17 -DWHOLE -Wall -o "$b/whole" sim.cpp -rdynamic -lm -lpthread
 gcc -O1 -g -DHOST_TEST -Wall -o "$b/host" loader.c image.S
+gcc -O1 -g -DHOST_TEST -DPLACE=5 -Wall -o "$b/host_5" loader.c image.S
 gcc -O1 -g -DHOST_TEST -DOTHER -Wall -o "$b/host_other" loader.c image.S
 python3 - <<'P' # an older version: the same size, other scripts
 d = open("build/ps5/load.bin", "rb").read(); a = b"could not save the found list"

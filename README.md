@@ -3,11 +3,15 @@
 A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you there. It reads your progress live from the game.
 
 <!-- pictures -->
-[![Preview of the showcase video](docs/showcase.webp)](docs/showcase.mp4)
+![The menu on the Exploration page](docs/portwatch/2-exploration.jpg)
 
-| What next | Animal areas | Tours |
+| What Next | A list, with what you have found | Nearby on the minimap |
 |---|---|---|
-| ![What Next page](docs/what-next.png) | ![Animals list](docs/animals.png) | ![Tour on the game map](docs/tour-map.png) |
+| ![What Next page](docs/portwatch/1-what-next.jpg) | ![Cards list](docs/portwatch/3-cards.jpg) | ![Minimap with a pin](docs/portwatch/4-minimap.jpg) |
+
+| Lists on the map | Map page | Themes |
+|---|---|---|
+| ![Cards and art on the game's map](docs/portwatch/6-map.jpg) | ![Map page](docs/portwatch/5-map-page.jpg) | ![The five themes](docs/portwatch/7-themes.jpg) |
 <!-- /pictures -->
 
 ## What it does
@@ -25,8 +29,9 @@ A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you t
 - **Nearest:** one button sends you to the closest one you have not found.
 - **Tours:** one button plans a route through the closest spots and moves on when you arrive.
 - **Show on map:** draws a list on the game's map as you view it: the closest ones still to find, the found ones, or all of them to see your progress. On PC every pin has its name and an icon for its list, grey once found. On PS5 the pins have their names and the game's own icon, small and faded once found.
+- **Several lists at once:** press left on any line of a page to put its list on the map. The Map page shows the 200 closest spots that still count for 100% instead (picking a list turns that off again), or clears the map. Your lists are put back the next time you play.
+- **Nearby on the minimap:** collectibles you have not found show on the minimap when you come close. You pick how close, from 10 to 300 m, and whether you get a message as well. With lists on the map, it only shows those lists.
 - **Animals and fish:** shows the areas where they live on the game's map.
-- **Nearby alerts:** tells you when you pass something you have not found yet.
 
 **Spoils only what you want**
 
@@ -35,8 +40,11 @@ A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you t
 
 **Fits how you play**
 
+- **Only a nudge:** set Hint Area to a circle and Nearby on Minimap to 10 or 25 m. You still do the searching.
+- **Everything, fast:** set Hint Area to the exact spot, Nearby on Minimap to 300 m, and use tours and Everything for 100%.
 - **PC and PS5:** your ticks can go from one to the other (see [below](#your-ticks-on-pc-and-ps5)).
 - **Keyboard and controller,** with Xbox or PlayStation button names.
+- **Five themes** for the menu.
 - **English, Spanish and Romanian.**
 - **Where you got it:** most special vehicles and weapons have no known place. When the game ticks one, the menu keeps where you were.
 
@@ -54,7 +62,7 @@ Install:
 2. Download the zip from the [latest release](https://github.com/bigFloofster/completionistVI/releases/latest).
 3. Copy its `scripts` folder next to your runner's `.exe`, and let it merge with the one that is there.
 
-**Update:** delete `scripts/completionist.luau`, `scripts/completionist_import.luau` and every `scripts/lib/completionist_*.luau` first, then install the new version. Your settings and ticks are kept in `scripts/.data/completionist.json`.
+**Update:** delete `scripts/completionist.luau`, `scripts/completionist_import.luau` and every file in `scripts/lib` that starts with `completionist_` first, then install the new version. Your settings and ticks are kept in `scripts/.data/completionist.json`.
 
 **Remove:** delete the same files, and `scripts/.data/completionist.json` if you do not want to keep your ticks.
 
@@ -83,7 +91,7 @@ See [Known issues](#known-issues) first.
 
 ## Use
 
-Open the menu with **F3** on PC, or hold **R3** and press **D-pad down**. The same buttons close it. You can change both on the Settings page.
+Open the menu with **F3** on PC, or hold **R3** and press **D-pad down**. The same buttons close it. You can change both on the Settings page. The icons at the top are the pages; a star means that a line counts for 100%.
 
 | | Keyboard | PlayStation | Xbox |
 |---|---|---|---|
@@ -93,24 +101,26 @@ Open the menu with **F3** on PC, or hold **R3** and press **D-pad down**. The sa
 | Back, close | Backspace | Circle | B |
 | On a page: start a tour, or clear the route. In a list: mark as found or not found | Space | Square | X |
 | Go to the nearest one. For animals: route to the closest area | F | Triangle | Y |
-| In a list: show its spots on the map, or take them off | Left | D-pad left | D-pad left |
+| Show a list's spots on the map, or take them off | Left | D-pad left | D-pad left |
 | In a list: show a safe's code, or the exact spot of a hidden thing | Right | D-pad right | D-pad right |
 
 The bottom of the menu shows what the main buttons do where you are. Things with no place on the map, like most vehicles and weapons, are ticked with Enter / Cross / A too.
 
 **Two kinds of numbers:** the numbers on a page are the game's own whenever the game has one. Marking something as found by hand only changes the list inside, so the game's number does not move until the game counts it.
 
-**Settings:**
+**Settings,** on the Map and Settings pages:
 
 | Setting | What it does |
 |---|---|
-| Keyboard Shortcut, Controller Shortcut | What opens and closes the menu. |
+| Keyboard Shortcut, Controller Shortcut | What opens and closes the menu. If another mod uses F3, pick another F key, Home or End. |
 | Hint Area | How close the menu leads you to hidden things. |
-| Nearby Alerts | From how far away you are told about something you have not found: 50, 100 or 200 m, or off. |
+| Nearby on Minimap | How close you must be for a collectible you have not found to show on the minimap (and the map): 10, 25, 50, 100, 200 or 300 m, or off. |
+| Nearby Messages | A message too when one of them shows up, or only the minimap. |
 | Auto Next Destination | When you find the spot you were sent to, go on to the next one of that kind. |
 | Tour Length | 5 to 20 stops. |
 | Spots on the Map | How many of the closest spots still to find "Show on map" draws: 12, 24 or 48. The Found and All views always show every one. |
 | Circle Size | How big those circles are. |
+| Theme | The colours of the menu: Vice, Tide, Dusk, Paper or Night. |
 | Button Names | PlayStation, Xbox or automatic. |
 | Language | English, Spanish or Romanian. |
 

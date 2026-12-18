@@ -1,3 +1,16 @@
+## v1.3.0
+
+- **A new look:** the pages are icons at the top, every line and list has its own icon, and longer pages scroll.
+- **Themes:** Vice, Tide, Dusk, Paper (light) and Night, on the Settings page.
+- **Nearby on the minimap:** collectibles you have not found show on the minimap when you come close, from 10 to 300 m. This replaces Nearby Alerts: Nearby Messages turns the messages about them on or off. With lists on the map, it only shows those lists.
+- **Several lists on the map:** press left on any line of a page. A small map next to its name says that it is on.
+- **Everything for 100%:** one line on the Map page puts the 200 closest spots that still count on the map. Another line clears the map.
+- The lists you put on the map are back the next time you play.
+- **PC:** this version also has a picture, `completionist_art.png`. Copy the whole `scripts` folder, not only the `.luau` files.
+- **Keyboard Shortcut:** Home and End can be picked too, for when another mod already uses the F keys.
+- **Fixed (PC):** putting lists with many different icons on the map at once could stop the mod for lack of memory.
+- **Fixed:** letters like ú in names and notes showed as "?".
+
 ## v1.2.0
 
 - **Your progress on the map:** in a list, press L1 / R1 (Q / E) until it says All, then press left. Every spot of it shows on the game's map: the ones still to find have a circle, the found ones do not. On PS5 the found ones are also small and faded.

@@ -13,7 +13,7 @@ readme = re.sub(r"<!-- pictures -->.*?<!-- /pictures -->\n+", "", readme, flags=
 files = {"README.md": readme.encode()}
 for name in ("LICENSE", "CREDITS.md", "THIRD_PARTY_NOTICES.txt"):
     files[name] = (root / name).read_bytes()
-for path in [root / "scripts/completionist.luau", root / "scripts/completionist_import.luau", *sorted((root / "scripts/lib").glob("completionist_*.luau"))]:
+for path in [root / "scripts/completionist.luau", root / "scripts/completionist_import.luau", *sorted((root / "scripts/lib").glob("completionist_*.*"))]:
     files[path.relative_to(root).as_posix()] = path.read_bytes()
 
 out = root / "dist" / f"CompletionistVI-{version}.zip"
@@ -23,5 +23,5 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
         info.compress_type = zipfile.ZIP_DEFLATED
         info.external_attr = 0o644 << 16
-        z.writestr(info, data.replace(b"\r\n", b"\n"))
+        z.writestr(info, data if name.endswith(".png") else data.replace(b"\r\n", b"\n"))
 print(out.name, len(files), "files")

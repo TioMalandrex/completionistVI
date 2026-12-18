@@ -110,10 +110,12 @@ return {
     ["Hidden things only get a small circle to search. Stuck? Press right on a spot in its list to see exactly where it is."] =
         "Lucrurile ascunse au doar un cerc mic de căutat. Te-ai blocat? Apasă dreapta pe un loc din listă ca să vezi exact unde e.",
     ["Routes and distances lead to the exact spot."] = "Traseele și distanțele duc la locul exact.",
-    ["Nearby Alerts"] = "Alerte în apropiere",
-    ["Shows a message when you come this close to a collectible you have not found yet."] = "Arată un mesaj când ajungi atât de aproape de un obiect pe care nu l-ai găsit încă.",
+    ["Nearby on Minimap"] = "Apropiate pe minihartă",
+    ["Nearby Messages"] = "Mesaje din apropiere",
+    ["Collectibles you have not found yet show on the minimap, and on the map, when you are this close. Short: you still do the searching."] = "Obiectele pe care nu le-ai găsit încă apar pe minihartă, și pe hartă, când ești atât de aproape. Mică: tot tu cauți.",
+    ["A message too, when one of them comes on the minimap."] = "Și un mesaj când unul dintre ele apare pe minihartă.",
+    ["Only the minimap, no messages."] = "Doar miniharta, fără mesaje.",
     ["Off"] = "Oprit", ["On"] = "Pornit",
-    ["No message when you pass a collectible you have not found yet."] = "Niciun mesaj când treci pe lângă un obiect pe care nu l-ai găsit încă.",
     ["Auto Next Destination"] = "Următoarea destinație automat",
     ["When you find the spot you were sent to, the closest one of the same kind becomes your new destination."] =
         "Când găsești locul, cel mai apropiat de același fel devine noua ta destinație.",
@@ -137,7 +139,7 @@ return {
     ["Details were added to /data/completionist/log.txt. Send that file with your report."] =
         "Detaliile au fost scrise în /data/completionist/log.txt. Trimite fișierul acela cu raportul tău.",
     -- buttons and the lists
-    ["Open"] = "Deschide", ["Change"] = "Schimbă", ["Page"] = "Pagină", ["Close"] = "Închide", ["Nearest"] = "Cel mai aproape", ["Clear"] = "Anulează",
+    ["Open"] = "Deschide", ["Change"] = "Schimbă", ["Page"] = "Pagină", ["Close"] = "Închide", ["Nearest"] = "Aproape", ["Clear"] = "Anulează",
     ["Tour"] = "Tur", ["Route"] = "Traseu", ["Found"] = "Găsit", ["Not found"] = "Negăsit", ["Back"] = "Înapoi",
     ["Show areas"] = "Arată zonele", ["Hide areas"] = "Ascunde zonele", ["Show on map"] = "Arată pe hartă", ["On the map"] = "Pe hartă", ["Remove"] = "Scoate",
     ["To find"] = "De găsit", ["All"] = "Toate", ["All found."] = "Totul a fost găsit.", ["Nothing here yet."] = "Încă nimic aici.",
@@ -145,7 +147,7 @@ return {
     ["Everything Is Done"] = "Totul e gata", ["Nothing left that counts for 100%."] = "Nu mai e nimic care contează pentru 100%.",
     ["Code: "] = "Cod: ", ["Codes: "] = "Coduri: ", ["Press %s to show the code."] = "Apasă %s ca să vezi codul.",
     ["It is somewhere in a circle of %d m. Press %s to show the exact spot."] = "E undeva într-un cerc de %d m. Apasă %s ca să vezi locul exact.",
-    ["Closest: %s, %s"] = "Cel mai aproape: %s, %s", ["here"] = "aici", ["around here"] = "pe aici", ["W"] = "V", ["NW"] = "NV", ["SW"] = "SV",
+    ["Closest: %s, %s"] = "Aproape: %s, %s", ["here"] = "aici", ["around here"] = "pe aici", ["W"] = "V", ["NW"] = "NV", ["SW"] = "SV",
     ["Jason still has to."] = "Mai trebuie Jason.", ["Lucia still has to."] = "Mai trebuie Lucia.",
     ["Set: "] = "Set: ", ["Challenge: "] = "Provocare: ",
     ["It has a code. Look for a note nearby."] = "Are cod. Caută un bilet prin apropiere.",
@@ -166,4 +168,16 @@ return {
         "%d din %d găsite. Cele găsite sunt mici și șterse.",
     ["The game's map only took %d of %d."] =
         "Pe harta jocului au încăput doar %d din %d.",
+    -- the map page and the themes
+    ["Everything for 100%"] = "Totul pentru 100%",
+    ["The 200 closest spots that still count for 100%, from every list, on the game's map."] = "Cele mai apropiate 200 de locuri care mai contează pentru 100%, din toate listele, pe harta jocului.",
+    ["Clear the Map"] = "Golește harta",
+    ["Takes every list off the game's map. Your route stays."] = "Scoate toate listele de pe harta jocului. Traseul tău rămâne.",
+    ["Theme"] = "Temă",
+    ["The colours of this menu."] = "Culorile acestui meniu.",
+    ["Map"] = "Hartă",
+    ["Tide"] = "Maree",
+    ["Dusk"] = "Amurg",
+    ["Paper"] = "Hârtie",
+    ["Night"] = "Noapte",
 }

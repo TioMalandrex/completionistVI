@@ -361,13 +361,13 @@ int main(int argc, char **argv) {
     pthread_create(&a, 0, serve, 0); pthread_create(&b, 0, script, 0); pthread_create(&c, 0, script, 0);
     usleep(200000);
     auto run = [&](const char *what) { pid_t p = fork(); if (!p) { execl(what, what, (char *)0); _exit(3); } return p; };
-    pid_t first = run(strcmp(mode, "slow") ? argv[3] : "./host_old"), second = 0;
+    pid_t first = run(!strcmp(mode, "slow") ? "./host_old" : !strcmp(mode, "renew") ? "./host_5" : argv[3]), second = 0;
     int how = 0;
     for (frame = 1; frame <= last;) {
         usleep(16000);
         enter(); next_frame(); leave();
         if (frame == last / 3 && !strncmp(mode, "after", 5)) leonida(); // once ours runs
-        if (frame == last / 2 && (!strcmp(mode, "again") || !strcmp(mode, "first-update") || !strcmp(mode, "after-update") || !strcmp(mode, "retry") || !strcmp(mode, "update") || !strcmp(mode, "slow"))) {
+        if (frame == last / 2 && (!strcmp(mode, "again") || !strcmp(mode, "first-update") || !strcmp(mode, "after-update") || !strcmp(mode, "retry") || !strcmp(mode, "update") || !strcmp(mode, "renew") || !strcmp(mode, "slow"))) {
             if (!strcmp(mode, "slow")) kill(first, SIGSTOP); // it notices late that another one took over
             second = run(strcmp(mode, "update") ? argv[3] : "./host_other");
         }

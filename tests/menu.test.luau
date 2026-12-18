@@ -119,6 +119,8 @@ T.test("an animal's areas go on the map and off again", function()
     local ADD = "MAP::BLIP_ADD_FOR_RADIUS"
     T.fake(ADD, "i32", 77)
     T.fake("MAP::GET_BLIP_COORDS", "v3", 5, 5, 0)
+    T.wait(3000) -- the pins of the minimap are made first
+    local before = #T.calls(ADD)
     tap("E")
     tap("E") -- Discovery
     tap("DOWN")
@@ -126,11 +128,11 @@ T.test("an animal's areas go on the map and off again", function()
     tap("RETURN")
     tap("RETURN")
     local n = #T.calls(ADD)
-    T.equal(n > 0 and n <= 24, true)
+    T.equal(n > before and n <= before + 24, true)
     T.wait(6000)
     T.equal(#T.calls(ADD), n) -- still there: not drawn twice
     tap("RETURN")
-    T.equal(#T.calls("MAP::REMOVE_BLIP") >= n, true)
+    T.equal(#T.calls("MAP::REMOVE_BLIP") >= n - before, true)
 end)
 
 T.test("animals the game knows as studied are ticked", function()
@@ -197,6 +199,14 @@ T.test("the shortcut can be changed", function()
     tap("LEFT") -- F4 -> F3: only if it is open
     tap("F3")
     tap("F3")
+    tap("LEFT") -- round to the last ones
+    T.logged("settings: key END")
+    tap("LEFT")
+    T.logged("settings: key HOME")
+    tap("HOME") -- closes
+    tap("HOME") -- opens
+    tap("RIGHT")
+    tap("RIGHT")
     tap("RIGHT")
     T.logged("settings: key F4")
 end)
@@ -206,10 +216,12 @@ T.test("low hints lead to an area, right shows the exact spot", function()
     T.fake(ADD, "i32", 77)
     T.fake("MAP::IS_WAYPOINT_ACTIVE", "b", false)
     T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -2000, 2000, 0)
+    tap("Q") -- Map
     tap("DOWN")
     tap("DOWN")
     tap("RIGHT")
     T.logged("settings: hint 150")
+    tap("E")
     tap("E")
     tap("E")
     tap("E") -- Exploration
@@ -244,7 +256,7 @@ end)
 
 T.test("each hint level has its own circle", function()
     tap("BACKSPACE")
-    for _ = 1, 3 do
+    for _ = 1, 4 do
         tap("Q")
     end
     tap("DOWN")
@@ -252,7 +264,7 @@ T.test("each hint level has its own circle", function()
     for _, v in ipairs({ { 100, 0x42C80000 }, { 50, 0x42480000 } }) do
         tap("RIGHT")
         T.logged("settings: hint " .. v[1])
-        for _ = 1, 3 do
+        for _ = 1, 4 do
             tap("E")
         end
         for _ = 1, 7 do
@@ -264,7 +276,7 @@ T.test("each hint level has its own circle", function()
         follow()
         tap("SPACE") -- clear
         T.fake("MAP::IS_WAYPOINT_ACTIVE", "b", false)
-        for _ = 1, 3 do
+        for _ = 1, 4 do
             tap("Q")
         end
         tap("DOWN")
@@ -277,7 +289,7 @@ T.test("each hint level has its own circle", function()
     local before = T.log_count("look: 1 of 1")
     tap("RIGHT") -- exact spot: no circle
     T.logged("settings: hint 0")
-    for _ = 1, 3 do
+    for _ = 1, 4 do
         tap("E")
     end
     for _ = 1, 7 do
@@ -300,14 +312,14 @@ T.test("the report goes to the log", function()
     for _ = 1, 3 do
         tap("Q") -- Story, What Next, Settings
     end
-    for _ = 1, 9 do
+    for _ = 1, 6 do
         tap("DOWN")
     end
     tap("RIGHT") -- Language: English -> Spanish
     T.logged("settings: lang es")
     tap("DOWN")
     tap("RETURN") -- Report a Problem
-    T.logged("report: CompletionistVI 1.2.0 on PC")
+    T.logged("report: CompletionistVI 1.3.0 on PC")
     tap("UP")
     tap("RIGHT")
     tap("RIGHT") -- back to English
@@ -320,7 +332,8 @@ T.test("the menu tells what went up since it was last opened", function()
     tap("F4") -- opens on Settings: the counts are kept
     T.wait(1000)
     tap("Q")
-    tap("Q") -- More, Extras
+    tap("Q")
+    tap("Q") -- Map, More, Extras
     tap("DOWN")
     tap("DOWN")
     tap("RETURN") -- Books & Comics
@@ -451,6 +464,32 @@ T.test("a pin has the icon of its list, grey when found, and a name", function()
     T.equal(released, 3)
 end)
 
+T.test("one new icon a tick: more would take too much memory", function()
+    local PINS = require("completionist_pins")
+    local old, n = table.clone(PINS.api), 0
+    PINS.api.direct = function() return false end
+    PINS.api.sprite = function() n += 1 return n end
+    PINS.api.style = function() return 100 + n end
+    PINS.api.text = function() return 5 end
+    T.fake("MAP::BLIP_ADD_FOR_RADIUS", "i32", 77)
+    PINS.tick()
+    local made = 0
+    for _, list in ipairs({ "waink", "doubloon", "ocio", "watch", "style" }) do
+        if PINS.ready(list, false) then
+            PINS.add(list, "x", false, 1, 2, 3, 1)
+            made += 1
+        end
+    end
+    T.equal(made, 1)
+    T.equal(n, 1)
+    PINS.tick()
+    T.equal(PINS.ready("waink", false), true) -- has its icon
+    T.equal(PINS.ready("doubloon", false), true) -- the next one's turn
+    for k, v in pairs(old) do
+        PINS.api[k] = v
+    end
+end)
+
 T.test("no icons of our own: the found pins are faded", function()
     local PINS = require("completionist_pins")
     local api = PINS.api
@@ -481,10 +520,95 @@ T.test("a full map: what does not fit is told once", function()
     T.fake("MAP::BLIP_ADD_FOR_RADIUS", "i32", 0)
     tap("LEFT")
     T.wait(1000)
-    T.equal(T.log_count("the whole list, 0 of 130"), before + 1)
+    T.equal(T.log_count("the whole list, 0 of 130") > before, true) -- tried again every 5 seconds
     tap("LEFT")
     tap("E") -- To find
     tap("BACKSPACE")
+    tap("F4")
+end)
+
+T.test("the closest collectibles are on the minimap, and follow the player", function()
+    T.fake("MAP::BLIP_ADD_FOR_RADIUS", "i32", 77)
+    -- How many calls came after the last look; the tool keeps only the last 64.
+    local seen = {}
+    local function new(name)
+        local a, old = T.calls(name), seen[name]
+        seen[name] = a[#a]
+        for n = 0, #a - 1 do
+            local same = old ~= nil
+            for k, v in (old or {}) do
+                same = same and a[#a - n][k] == v
+            end
+            if same then
+                return n
+            end
+        end
+        return #a
+    end
+    local ADD = "MAP::BLIP_ADD_FOR_RADIUS"
+    T.fake("MAP::GET_BLIP_COORDS", "v3", 5, 5, 0)
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -820, -555, 0)
+    T.wait(3000)
+    new(ADD)
+    tap("F4") -- Stunts
+    for _ = 1, 3 do
+        tap("E") -- Extras, More, Map
+    end
+    for _ = 1, 3 do
+        tap("DOWN")
+    end
+    for _ = 1, 4 do
+        tap("LEFT") -- 100 m to off
+    end
+    T.logged("settings: reach 0")
+    T.wait(2500)
+    T.logged("minimap: off")
+    new(ADD)
+    for _ = 1, 4 do
+        tap("RIGHT")
+    end
+    T.wait(2500)
+    T.logged("minimap: within 100 m, 1 close")
+    new(ADD)
+    T.wait(5000)
+    T.equal(new(ADD), 0) -- the same ones: not drawn twice
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", 9000, -9000, 0) -- far out at sea
+    T.wait(2500)
+    tap("RIGHT")
+    T.logged("settings: reach 200")
+    T.wait(2500)
+    T.equal(new(ADD), 0)
+    T.logged("minimap: within 200 m, 0 close")
+    tap("DOWN")
+    tap("RIGHT") -- no messages
+    T.logged("settings: say false")
+    tap("F4")
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -4012, -3581, 0) -- an effigy
+    local n = T.log_count("nearby: ")
+    T.wait(40000)
+    T.equal(T.log_count("nearby: "), n)
+    T.equal(new(ADD) > 0, true) -- the pins are there all the same
+    tap("F4")
+    tap("RIGHT")
+    T.logged("settings: say true")
+end)
+
+T.test("everything for 100% goes on the map, and one line clears it all", function()
+    for _ = 1, 4 do
+        tap("UP")
+    end
+    tap("RETURN")
+    T.wait(1500)
+    T.logged("all-100: the whole list, 200 of 200 on the map, 0 found")
+    tap("Q") -- More
+    tap("DOWN")
+    tap("LEFT") -- a list, from the page itself
+    T.wait(500)
+    T.logged("all-100: off the map") -- only what is picked
+    tap("E")
+    tap("DOWN")
+    tap("RETURN") -- Clear the Map
+    T.wait(1500)
     tap("F4")
 end)
 
@@ -507,4 +631,15 @@ T.test("getting in and out of a vehicle is noticed", function()
     T.fake("PED::GET_VEHICLE_PED_IS_USING", "h", 0)
     T.wait(1000)
     T.logged("on foot")
+end)
+
+T.test("every theme has every colour", function()
+    local LOOK = require("completionist_look")
+    for _, c in ipairs(LOOK.choices) do
+        LOOK.use(c[1])
+        for _, k in ipairs({ "panel", "head", "accent", "ink", "good", "gold", "text", "soft", "track", "line" }) do
+            T.equal(#LOOK.colours[k], 4)
+        end
+    end
+    LOOK.use("vice")
 end)

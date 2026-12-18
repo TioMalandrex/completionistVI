@@ -123,6 +123,47 @@ def scoop(p):
 
 ICONS = dict(arcade=arcade, base=base, book=book, bridge=bridge, drone=drone, golf=golf, gym=gym, jump=jump, knife=plane, playlist=playlist, pool=pool, race=race, range=target, sit=sit, trial=trial, watch=watch, animal=animal, fish=fish, bank=bank, bookswap=bookswap, card=card, doubloon=coin, flamingo=flamingo, gang=skull, hoop=hoop, meteorite=meteorite, ocio=ship, payday=dollar, smash=smash, stickup=pistol, towatm=atm, art=brush, drug=flask, kitty=cat, mural=mural, style=magazine, tag=spray, underwater=mask, waink=palette, deck=deck, dive=flag, kirk=effigy, standout=standout, variant=variant, vehicle=car, weapon=weapon, wyman=key, egg=egg, garage=garage, safe=safe, safeb=safeb, scoop=scoop)
 
+# For the menu: its pages, and a few parts. The two ends of a rounded row are half a cell wide.
+def near(p): p.dot(24, 18, 14); p.poly((11.5, 24), (36.5, 24), (24, 45)); p.dot(24, 18, 5.5, c=0)
+def nextup(p): p.star(24, 25, 21)
+def story(p):
+    p.box(5, 19, 43, 42, 3); p.turned(lambda q: q.box(5, 8, 43, 16, 2), 8)
+    for x in (12, 22, 32): p.poly((x, 19), (x + 5, 19), (x + 1, 25), (x - 4, 25), c=0)
+def explore(p): p.ring(24, 24, 20, 4); p.poly((34, 13), (27, 28), (14, 35), (21, 20)); p.dot(24, 24, 2.6, c=0)
+def discover(p): p.poly((3, 24), (13, 14), (24, 10), (35, 14), (45, 24), (35, 34), (24, 38), (13, 34)); p.dot(24, 24, 9.5, c=0); p.dot(24, 24, 5.5)
+def extras(p): p.box(6, 18, 42, 43, 2); p.box(4, 12, 44, 21, 2); p.box(21.5, 12, 26.5, 43, c=0); p.ring(17, 9, 6, 3.2); p.ring(31, 9, 6, 3.2)
+def more(p):
+    for x in (8, 24, 40): p.dot(x, 24, 5.5)
+def map_(p):
+    p.poly((4, 11), (16, 6), (16, 37), (4, 42)); p.poly((18, 6), (30, 11), (30, 42), (18, 37)); p.poly((32, 11), (44, 6), (44, 37), (32, 42))
+def gear(p):
+    for a in range(0, 180, 45): p.turned(lambda q: q.box(19.5, 3, 28.5, 45, 2), a)
+    p.dot(24, 24, 15); p.dot(24, 24, 7, c=0)
+def check(p): p.line((8, 25), (19, 36), (40, 12), w=7)
+def back(p): p.poly((36, 6), (36, 42), (8, 24))
+def forth(p): p.poly((12, 6), (12, 42), (40, 24))
+def left(p): p.box(0, 0, 60, 48, 14)
+def right(p): p.box(-12, 0, 48, 48, 14)
+def corner(qx, qy): return lambda p: p.dot(48 - 48 * qx, 48 - 48 * qy, 48)
+PARTS = dict(c00=corner(0, 0), c10=corner(1, 0), c01=corner(0, 1), c11=corner(1, 1), near=near, nextup=nextup, story=story, explore=explore, activities=trial, discover=discover, stunts=jump, extras=extras, more=more, map=map_, gear=gear, check=check, back=back, forth=forth, left=left, right=right)
+
+def art(folder):
+    """The menu's picture: every icon in white, 44 x 44 in cells of 46, two rows. On PS5 it goes under the letters (gen.py)."""
+    cell, cols = 46, 44
+    names = sorted(ICONS) + list(PARTS)
+    sheet = Image.new("L", (2048, cell * 2 + 2), 0)
+    assert len(names) <= cols * 2
+    for i, name in enumerate(names):
+        p = Pen(); {**ICONS, **PARTS}[name](p)
+        sheet.paste(p.im.resize((44, 44), Image.LANCZOS), (i % cols * cell + 1, i // cols * cell + 1))
+    white = Image.new("L", sheet.size, 255)
+    Image.merge("RGBA", (white, white, white, sheet)).save(os.path.join(folder, "completionist_art.png"), optimize=True)
+    with open(os.path.join(folder, "completionist_art.luau"), "w", encoding="utf8", newline="\n") as f:
+        f.write("-- Where each icon is in completionist_art.png: made by tools/build_icons.py, our own drawings.\n"
+                "return { w = %d, h = %d, cell = %d, cols = %d, names = {\n" % (*sheet.size, cell, cols)
+                + "".join('    "%s",\n' % n for n in names) + "} }\n")
+
+
 def frame(size=64, half=31, curve=15):
     """The pin around an icon, a character to a pixel: 4 x how solid it is + how dark it is, both 0 to 3."""
     s = ""
@@ -144,6 +185,7 @@ if __name__ == "__main__":
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "lib", "completionist_icons.luau")
     with open(here, "w", encoding="utf8", newline="\n") as f:
         f.write("-- The map icons, one per list, and the pin around them (frame): made by tools/build_icons.py, our own drawings.\nreturn {\n" + "".join(out) + "}\n")
+    art(os.path.dirname(here))
     if len(sys.argv) > 2:
         W = 9
         sh = Image.new("RGB", (W * 110, 6 * 130), (190, 200, 235)); d = ImageDraw.Draw(sh)

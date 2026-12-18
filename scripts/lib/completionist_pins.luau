@@ -7,6 +7,7 @@ local ICONS: { [string]: string } = require("completionist_icons") :: any
 
 local AREA_STYLE = 0xDE4F6F5C -- the game's own purple search area
 local FADED = 0x3E96B5A9 -- the game's own look for a pin: 0.75 of the size, 0.45 of the alpha, nothing else
+local FAR = 0xEECD11C8 -- the game's own range for shops: on the minimap up to 300 m away. A search area only shows up to 35 m
 local N, SIZE = 48, 64 -- an icon, and the pin around it, in pixels
 local AB = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-"
 local LOOKS = {
@@ -77,12 +78,34 @@ function pins.picture(icon: string, found: boolean): string
     return table.concat(out)
 end
 
+-- A new icon takes memory for its picture, and VISE only frees memory between ticks (8 MB for a script, which stops
+-- when it wants more): one new icon a tick, and only with room to spare.
+local FULL = 7168 -- KB: VISE cleans up after the tick from here on
+local fresh = false -- an icon was made in this tick
+
+function pins.full(): boolean
+    return gcinfo() > FULL
+end
+
+-- False: this pin has to wait for the next tick.
+function pins.ready(list: string, found: boolean): boolean
+    local name = "completionist_" .. list .. (if found then "_found" else "")
+    if styles[name] ~= nil or refused[name] or ICONS[list] == nil then
+        return true
+    end
+    return pins.api.direct() or (not fresh and not pins.full())
+end
+
 local function style_of(list: string, found: boolean): number?
     local name = "completionist_" .. list .. (if found then "_found" else "")
     if styles[name] ~= nil or refused[name] or ICONS[list] == nil then
         return styles[name]
     end
-    refused[name] = true
+    if pins.api.direct() then -- PS5: it takes no pictures of ours
+        say_once("no map icons of our own", "PS5")
+        return nil
+    end
+    refused[name], fresh = true, true
     local ok, sprite, why = pcall(pins.api.sprite, name, { rgba = pins.picture(ICONS[list], found), width = SIZE, height = SIZE })
     if not ok or type(sprite) ~= "number" then
         say_once("no map icons of our own", why or sprite)
@@ -154,8 +177,22 @@ local function there(id: number): boolean
     return ok and type(x) == "number" and (x ~= 0 or y ~= 0)
 end
 
+-- This pin shows on the minimap from further away.
+function pins.far(id: number)
+    local ok, done = pcall(vise.native.call, "MAP::BLIP_ADD_MODIFIER", "i32,u32->b", id, FAR)
+    if not ok or done ~= true then
+        say_once("pins only show on the minimap up close", done)
+    end
+end
+
+-- Loading a save takes all pins away.
+function pins.gone(id: number): boolean
+    return not there(id)
+end
+
 -- Every tick: forget those that are gone, as the game may give their numbers to its own pins.
 function pins.tick()
+    fresh = false
     for id in pairs(staying) do
         if not there(id) then
             staying[id] = nil
