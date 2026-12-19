@@ -645,3 +645,14 @@ T.test("every theme has every colour", function()
     end
     LOOK.use("vice")
 end)
+
+T.test("translations keep the space after a colon", function()
+    for _, lang in ipairs({ "es", "ro", "de" }) do
+        for en, text in pairs(require("completionist_lang_" .. lang)) do
+            if string.sub(en, -2) == ": " then
+                T.equal(string.sub(text, -2), ": ", lang .. ": " .. en)
+            end
+        end
+        T.wait(50)
+    end
+end)
