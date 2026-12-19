@@ -42,7 +42,7 @@ void run_native(uint32_t rva, void *p) {
     else if (n == "PLAYER::PLAYER_PED_ID") r[0] = 7, r[1] = 9;
     else if (n == "PLAYER::IS_PLAYER_CONTROL_ON") *r = 1;
     else if (n == "PAD::GET_CONTROL_UNBOUND_NORMAL") { // in a vehicle the game has the button too, and later
-        uint32_t c1 = (uint32_t)c->args[1]; const char *b = c1 == joaat("INPUT_VEH_AIM") ? "PAD_R1" : c1 == joaat("INPUT_VEH_ATTACK") ? "PAD_L1" : c1 == joaat("INPUT_PLAYER_MENU") ? "PAD_LEFT" : "";
+        uint32_t c1 = (uint32_t)c->args[1]; const char *b = c1 == joaat("INPUT_VEH_AIM") ? "PAD_L1" : c1 == joaat("INPUT_VEH_ATTACK") ? "PAD_R1" : c1 == joaat("INPUT_PLAYER_MENU") ? "PAD_LEFT" : "";
         float v = getenv("CAR") && frame > 6 && held[frame - 6].count(joaat(b)); *r = 0; memcpy(r, &v, 4);
     }
     else if (n == "PED::GET_VEHICLE_PED_IS_USING") r[0] = r[1] = getenv("CAR") ? 5 : 0; // CAR=1: in one
