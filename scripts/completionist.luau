@@ -25,6 +25,7 @@ local VERSION = "1.3.0"
 -- Letters the menu's font lacks are written plainly (the font has é, ñ, ü but not á, ș, ț...).
 local PLAIN: { [string]: string } = { ["á"] = "a", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["Á"] = "A", ["É"] = "E", ["Í"] = "I",
     ["Ó"] = "O", ["Ú"] = "U", ["Ñ"] = "N", ["¿"] = "", ["¡"] = "", ["ă"] = "a", ["â"] = "a", ["î"] = "i", ["ș"] = "s", ["ț"] = "t",
+    ["ß"] = "ss", ["Ä"] = "Ae", ["Ö"] = "Oe", ["Ü"] = "Ue",
     ["ş"] = "s", ["ţ"] = "t", ["Ă"] = "A", ["Â"] = "A", ["Î"] = "I", ["Ș"] = "S", ["Ț"] = "T", ["Ş"] = "S", ["Ţ"] = "T" }
 local function fold(s: string): string
     return (string.gsub(s, "[\xC2-\xDF][\x80-\xBF]", function(c: string): string?
@@ -35,7 +36,8 @@ local words: { [string]: string }? = nil
 local function use_language(id: string)
     -- Only the language in use is loaded, and folded where it is.
     local t: { [string]: string }? = if id == "es" then require("completionist_lang_es")
-        elseif id == "ro" then require("completionist_lang_ro") else nil
+        elseif id == "ro" then require("completionist_lang_ro")
+        elseif id == "de" then require("completionist_lang_de") else nil
     if t ~= nil then
         for k, v in pairs(t) do
             t[k] = fold(v)
@@ -108,7 +110,7 @@ local SETTINGS: { any } = {
         choices = { { "auto", "Automatic", "PlayStation names when the controller is not an Xbox one (VISE only sees Xbox ones)." },
             { "ps", "PlayStation" }, { "xbox", "Xbox" } } },
     { id = "lang", name = "Language", start = "en", hint = "The language of this menu. Names from the game stay in English.",
-        choices = { { "en", "English" }, { "es", "Español" }, { "ro", fold("Română") } } },
+        choices = { { "en", "English" }, { "es", "Español" }, { "ro", fold("Română") }, { "de", "Deutsch" } } },
 }
 local PS5 = (vise :: any).platform == "ps5"
 if PS5 then
@@ -201,7 +203,7 @@ for _, c in ipairs(all_data) do
         local short = type(s[2]) == "string" -- no place of its own
         -- VISE allows 8 MB in all: a spot only gets the fields it needs, and its row goes.
         local spot: Spot = { cat = cat, id = s[1], x = if a then a[1] elseif short then 0 else s[2], y = if a then a[2] elseif short then 0 else s[3],
-            z = if a then a[3] elseif short then 0 else s[4], name = (if short then s[2] else s[5]) or (c.one .. " " .. i), dist = 0 }
+            z = if a then a[3] elseif short then 0 else s[4], name = L((if short then s[2] else s[5]) or (L(c.one) .. " " .. i)), dist = 0 }
         if short and a == nil then
             spot.nowhere = true
         end

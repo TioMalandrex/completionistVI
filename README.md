@@ -45,7 +45,7 @@ A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you t
 - **PC and PS5:** your ticks can go from one to the other (see [below](#your-ticks-on-pc-and-ps5)).
 - **Keyboard and controller,** with Xbox or PlayStation button names.
 - **Five themes** for the menu.
-- **English, Spanish and Romanian.**
+- **English, Spanish, Romanian and German.**
 - **Where you got it:** most special vehicles and weapons have no known place. When the game ticks one, the menu keeps where you were.
 
 ## PC
@@ -122,7 +122,7 @@ The bottom of the menu shows what the main buttons do where you are. Things with
 | Circle Size | How big those circles are. |
 | Theme | The colours of the menu: Vice, Tide, Dusk, Paper or Night. |
 | Button Names | PlayStation, Xbox or automatic. |
-| Language | English, Spanish or Romanian. |
+| Language | English, Spanish, Romanian or German. |
 
 ## Your ticks on PC and PS5
 
