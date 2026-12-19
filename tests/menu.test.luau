@@ -321,7 +321,9 @@ T.test("the report goes to the log", function()
     tap("RETURN") -- Report a Problem
     T.logged("report: CompletionistVI 1.3.1 on PC")
     tap("UP")
-    tap("RIGHT")
+    tap("RIGHT") -- Romanian
+    tap("RIGHT") -- German
+    T.logged("settings: lang de")
     tap("RIGHT") -- back to English
     T.logged("settings: lang en")
 end)
@@ -642,4 +644,15 @@ T.test("every theme has every colour", function()
         end
     end
     LOOK.use("vice")
+end)
+
+T.test("translations keep the space after a colon", function()
+    for _, lang in ipairs({ "es", "ro", "de" }) do
+        for en, text in pairs(require("completionist_lang_" .. lang)) do
+            if string.sub(en, -2) == ": " then
+                T.equal(string.sub(text, -2), ": ", lang .. ": " .. en)
+            end
+        end
+        T.wait(50)
+    end
 end)

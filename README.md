@@ -2,6 +2,8 @@
 
 A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you there. It reads your progress live from the game.
 
+*Ein Menü für GTA VI auf PC und PS5: Es zeigt, was dir bis 100 % noch fehlt, und bringt dich hin. Deinen Fortschritt liest es live aus dem Spiel.*
+
 <!-- pictures -->
 ![The menu on the Exploration page](docs/portwatch/2-exploration.jpg)
 
@@ -11,7 +13,11 @@ A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you t
 
 | Lists on the map | Map page | Themes |
 |---|---|---|
-| ![Cards and art on the game's map](docs/portwatch/6-map.jpg) | ![Map page](docs/portwatch/5-map-page.jpg) | ![The five themes](docs/portwatch/7-themes.jpg) |
+| ![Cards and art on the game's map](docs/portwatch/6-map.jpg) | ![Map page](docs/portwatch/5-map-page.jpg) | ![The six themes](docs/portwatch/7-themes.jpg) |
+
+| New: the Ember theme | New: the menu in German |
+|---|---|
+| ![Exploration page in the Ember theme](docs/portwatch/9-ember.jpg) | ![Exploration page in German](docs/portwatch/8-german.jpg) |
 <!-- /pictures -->
 
 ## What it does
@@ -44,8 +50,8 @@ A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you t
 - **Everything, fast:** set Hint Area to the exact spot, Nearby on Minimap to 300 m, and use tours and Everything for 100%.
 - **PC and PS5:** your ticks can go from one to the other (see [below](#your-ticks-on-pc-and-ps5)).
 - **Keyboard and controller,** with Xbox or PlayStation button names.
-- **Five themes** for the menu.
-- **English, Spanish and Romanian.**
+- **Six themes** for the menu: Vice, Tide, Dusk, Paper, Night and Ember.
+- **English, Spanish, Romanian and German.** The German names are the ones the German game uses.
 - **Where you got it:** most special vehicles and weapons have no known place. When the game ticks one, the menu keeps where you were.
 
 ## PC
@@ -120,9 +126,9 @@ The bottom of the menu shows what the main buttons do where you are. Things with
 | Tour Length | 5 to 20 stops. |
 | Spots on the Map | How many of the closest spots still to find "Show on map" draws: 12, 24 or 48. The Found and All views always show every one. |
 | Circle Size | How big those circles are. |
-| Theme | The colours of the menu: Vice, Tide, Dusk, Paper or Night. |
+| Theme | The colours of the menu: Vice, Tide, Dusk, Paper, Night or Ember. |
 | Button Names | PlayStation, Xbox or automatic. |
-| Language | English, Spanish or Romanian. |
+| Language | English, Spanish, Romanian or German. |
 
 ## Your ticks on PC and PS5
 
@@ -149,7 +155,7 @@ Ticks are only added, never taken away. Each file is used once.
 
 **Languages**
 
-- The names the game gives things stay in English. Letters the menu's font does not have, like á or ș, are written plainly.
+- The names the game gives things stay in English, except in German: there they are the names of the German game. Letters the menu's font does not have, like á or ș, are written plainly.
 
 **PS5**
 
