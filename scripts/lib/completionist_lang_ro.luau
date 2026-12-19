@@ -180,4 +180,5 @@ return {
     ["Dusk"] = "Amurg",
     ["Paper"] = "Hârtie",
     ["Night"] = "Noapte",
+    ["Ember"] = "Jar",
 }
