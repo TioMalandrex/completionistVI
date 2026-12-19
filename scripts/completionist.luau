@@ -19,7 +19,7 @@ local PAGES: { any } = require("completionist_lines")
 local Draw, Input = UI.draw, UI.input
 
 local ARRIVE = 12 -- metres
-local VERSION = "1.3.0"
+local VERSION = "1.3.1"
 
 -- Other languages -------------------------------------------------------------------
 -- Letters the menu's font lacks are written plainly (the font has é, ñ, ü but not á, ș, ț...).
@@ -2282,7 +2282,7 @@ end
 -- In a vehicle the game passes the D-pad on under other names (found in game, build 1.0.2.1). The menu
 -- reads one name of each button and switches the others off; on foot it switches off all but walking.
 local CAR_READ: { [string]: string } = { up = "INPUT_INTERACT_OPTION1", down = "INPUT_REVEAL_HUD",
-    right = "INPUT_DETONATE", left = "INPUT_PLAYER_MENU", tab_left = "INPUT_VEH_ATTACK", tab_right = "INPUT_VEH_AIM",
+    right = "INPUT_DETONATE", left = "INPUT_PLAYER_MENU", tab_left = "INPUT_VEH_AIM", tab_right = "INPUT_VEH_ATTACK",
     extra = "INPUT_LOOT" }
 local CAR_BLOCK = { "INPUT_INTERACT_OPTION2", "INPUT_VEH_ROOF", "INPUT_VEH_GRAPPLING_HOOK", "INPUT_QUICK_USE_ITEM",
     "INPUT_VEH_SHUFFLE", "INPUT_VEH_DROP_PROJECTILE", "INPUT_PICKUP",
