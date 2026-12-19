@@ -19,7 +19,7 @@ local PAGES: { any } = require("completionist_lines")
 local Draw, Input = UI.draw, UI.input
 
 local ARRIVE = 12 -- metres
-local VERSION = "1.3.1"
+local VERSION = "1.4.0"
 
 -- Other languages -------------------------------------------------------------------
 -- Letters the menu's font lacks are written plainly (the font has é, ñ, ü but not á, ș, ț...).

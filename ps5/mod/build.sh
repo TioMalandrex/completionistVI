@@ -19,10 +19,10 @@ for f in mod game; do "$CC" $F -Wall -c $f.cpp -o $b/$f.o; done
     -u mod_entry -u shared -u back -u constructors -o $b/mod.so $b/mod.o $b/game.o $b/gen.o $b/vm.a
 python3 pack.py $b/mod.so $b/mod.bin
 # For the tests: the same mod with everything in another place, as another version would have it.
-echo '__attribute__((used, visibility("hidden"))) int elsewhere[40] = {1, 2, 3, 4, 5, 6};' > $b/elsewhere.cpp
+echo '__attribute__((used, visibility("hidden"))) int elsewhere[40] = {1, 2, 3, 4, 5, 6}; __attribute__((used, visibility("hidden"))) int elsewhere_code(int n) { volatile int x = n; for (int i = 0; i < 9; i++) x = x * 31 + elsewhere[(x + i) & 31]; return x; }' > $b/elsewhere.cpp
 "$CC" $F -c $b/elsewhere.cpp -o $b/elsewhere.o
 "$LLVM/bin/ld.lld" -shared -Bsymbolic --gc-sections -z max-page-size=64 -z common-page-size=64 -z norelro -z notext --build-id=none --hash-style=sysv \
-    -u mod_entry -u shared -u back -u constructors -u elsewhere -o $b/other.so $b/elsewhere.o $b/mod.o $b/game.o $b/gen.o $b/vm.a
+    -u mod_entry -u shared -u back -u constructors -u elsewhere -u elsewhere_code -o $b/other.so $b/elsewhere.o $b/mod.o $b/game.o $b/gen.o $b/vm.a
 python3 pack.py $b/other.so $b/other.bin > /dev/null
 "$PS5_PAYLOAD_SDK/bin/prospero-clang" -O1 -std=gnu17 -Wall -Wextra -ffile-prefix-map=$HOME=. -o ../completionist-ps5.elf loader.c image.S
 ls -l ../completionist-ps5.elf

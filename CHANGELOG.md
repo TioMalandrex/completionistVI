@@ -1,3 +1,11 @@
+## v1.4.0
+
+- **German:** the menu, the lists and the names of places, with the names the German game uses. Pick it on the Settings page, then restart the game: the names of places change at the next start.
+- **New theme, Ember:** near black with one orange accent.
+- **Spanish and Romanian:** the names of book swaps and towable ATMs are translated too.
+
+German and Ember are by [corgan2222](https://github.com/corgan2222). Thank you!
+
 ## v1.3.1
 
 - **Fixed (PC):** with a controller in a vehicle, L1 / LB and R1 / RB were swapped in the menu.
