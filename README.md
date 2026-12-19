@@ -149,7 +149,7 @@ Ticks are only added, never taken away. Each file is used once.
 
 **Languages**
 
-- The names the game gives things stay in English. Letters the menu's font does not have, like á or ș, are written plainly.
+- The names the game gives things stay in English, except in German: there they are the names of the German game. Letters the menu's font does not have, like á or ș, are written plainly.
 
 **PS5**
 
