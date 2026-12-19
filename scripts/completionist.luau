@@ -28,9 +28,11 @@ local PLAIN: { [string]: string } = { ["á"] = "a", ["í"] = "i", ["ó"] = "o", 
     ["ß"] = "ss", ["Ä"] = "Ae", ["Ö"] = "Oe", ["Ü"] = "Ue",
     ["ş"] = "s", ["ţ"] = "t", ["Ă"] = "A", ["Â"] = "A", ["Î"] = "I", ["Ș"] = "S", ["Ț"] = "T", ["Ş"] = "S", ["Ţ"] = "T" }
 local function fold(s: string): string
-    return (string.gsub(s, "[\xC2-\xDF][\x80-\xBF]", function(c: string): string?
-        return PLAIN[c]
-    end))
+    return (string.gsub(s, "[\xC2-\xDF][\x80-\xBF]", PLAIN)) -- a letter that is not in PLAIN stays
+end
+-- The same for a title in capitals: string.upper leaves ä, ö and ü small, and the font has no big ones.
+local function capitals(s: string): string
+    return string.upper((string.gsub(s, "\xC3[\xA4\xB6\xBC]", { ["ä"] = "ae", ["ö"] = "oe", ["ü"] = "ue" })))
 end
 local words: { [string]: string }? = nil
 local function use_language(id: string)
@@ -196,6 +198,8 @@ for _, set in ipairs({ DATA, EXTRA, ACTIVITIES, MORE, ANIMALS, LISTS }) do
 end
 local by_id: { [string]: any } = {}
 for _, c in ipairs(all_data) do
+    -- VISE stops a script that does too much at its start, so no L() for each of the 4,000 spots.
+    local one, w = L(c.one), words or {}
     local cat = { id = c.id, name = c.name, one = c.one, hint = c.hint, spots = {} :: { Spot }, found = 0,
         live = c.live, done = c.done, more = c.more == true, areas = c.areas == true, kind = c.kind, base = c.base, keyed = false, burns = false, total = #c.spots, seen = nil :: number? }
     for i, s in ipairs(c.spots) do
@@ -203,7 +207,7 @@ for _, c in ipairs(all_data) do
         local short = type(s[2]) == "string" -- no place of its own
         -- VISE allows 8 MB in all: a spot only gets the fields it needs, and its row goes.
         local spot: Spot = { cat = cat, id = s[1], x = if a then a[1] elseif short then 0 else s[2], y = if a then a[2] elseif short then 0 else s[3],
-            z = if a then a[3] elseif short then 0 else s[4], name = L((if short then s[2] else s[5]) or (L(c.one) .. " " .. i)), dist = 0 }
+            z = if a then a[3] elseif short then 0 else s[4], name = w[(if short then s[2] else s[5]) or ""] or (if short then s[2] else s[5]) or (one .. " " .. i), dist = 0 }
         if short and a == nil then
             spot.nowhere = true
         end
@@ -2064,7 +2068,7 @@ local function head()
         part = (overall or 0) / 100
     end
     local w = Draw.text(right, X + W - PAD, Y + 70, { size = 30, color = C.good, align = "right", face = "bold" })
-    Draw.text(string.upper(title), tx, Y + 62, { size = 42, color = C.text, face = "condensed", max_width = X + W - PAD - tx - w - 16 })
+    Draw.text(capitals(title), tx, Y + 62, { size = 42, color = C.text, face = "condensed", max_width = X + W - PAD - tx - w - 16 })
     bar(X + PAD, Y + 122, W - PAD * 2, part)
 end
 
