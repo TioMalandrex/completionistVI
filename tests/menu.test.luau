@@ -319,9 +319,11 @@ T.test("the report goes to the log", function()
     T.logged("settings: lang es")
     tap("DOWN")
     tap("RETURN") -- Report a Problem
-    T.logged("report: CompletionistVI 1.3.0 on PC")
+    T.logged("report: CompletionistVI 1.3.1 on PC")
     tap("UP")
-    tap("RIGHT")
+    tap("RIGHT") -- Romanian
+    tap("RIGHT") -- German
+    T.logged("settings: lang de")
     tap("RIGHT") -- back to English
     T.logged("settings: lang en")
 end)

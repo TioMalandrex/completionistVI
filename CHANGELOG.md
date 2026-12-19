@@ -1,3 +1,8 @@
+## v1.3.1
+
+- **Fixed (PC):** with a controller in a vehicle, L1 / LB and R1 / RB were swapped in the menu.
+- **PS5:** nothing changes for you in this version.
+
 ## v1.3.0
 
 - **A new look:** the pages are icons at the top, every line and list has its own icon, and longer pages scroll.
