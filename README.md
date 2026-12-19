@@ -13,7 +13,7 @@ A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you t
 
 | Lists on the map | Map page | Themes |
 |---|---|---|
-| ![Cards and art on the game's map](docs/portwatch/6-map.jpg) | ![Map page](docs/portwatch/5-map-page.jpg) | ![Five of the six themes](docs/portwatch/7-themes.jpg) |
+| ![Cards and art on the game's map](docs/portwatch/6-map.jpg) | ![Map page](docs/portwatch/5-map-page.jpg) | ![The six themes](docs/portwatch/7-themes.jpg) |
 
 | New: the Ember theme | New: the menu in German |
 |---|---|
