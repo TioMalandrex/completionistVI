@@ -22,8 +22,10 @@ local THEMES: { [string]: Theme } = {
         gold = { 196, 126, 0, 1 }, text = { 44, 32, 52, 1 }, soft = { 112, 98, 116, 1 }, track = { 44, 32, 52, 0.14 }, line = { 44, 32, 52, 0.13 } },
     night = { panel = { 8, 8, 10, 0.96 }, head = { 26, 26, 30, 0.98 }, accent = { 244, 244, 246, 1 }, ink = { 14, 14, 18, 1 }, good = { 130, 220, 150, 1 },
         gold = { 255, 206, 84, 1 }, text = { 244, 244, 246, 1 }, soft = { 162, 162, 170, 1 }, track = { 255, 255, 255, 0.16 }, line = { 255, 255, 255, 0.12 } },
+    ember = { panel = { 10, 10, 12, 0.97 }, head = { 36, 19, 12, 0.98 }, accent = { 255, 106, 26, 1 }, ink = { 12, 12, 14, 1 }, good = { 95, 211, 138, 1 },
+        gold = { 255, 197, 61, 1 }, text = { 242, 240, 236, 1 }, soft = { 157, 155, 162, 1 }, track = { 255, 255, 255, 0.1 }, line = { 255, 255, 255, 0.08 } },
 }
-look.choices = { { "vice", "Vice" }, { "tide", "Tide" }, { "dusk", "Dusk" }, { "paper", "Paper" }, { "night", "Night" } }
+look.choices = { { "vice", "Vice" }, { "tide", "Tide" }, { "dusk", "Dusk" }, { "paper", "Paper" }, { "night", "Night" }, { "ember", "Ember" } }
 
 local C: Theme = {}
 look.colours = C -- the same table always, so everything that has it follows

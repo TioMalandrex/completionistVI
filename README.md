@@ -44,7 +44,7 @@ A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you t
 - **Everything, fast:** set Hint Area to the exact spot, Nearby on Minimap to 300 m, and use tours and Everything for 100%.
 - **PC and PS5:** your ticks can go from one to the other (see [below](#your-ticks-on-pc-and-ps5)).
 - **Keyboard and controller,** with Xbox or PlayStation button names.
-- **Five themes** for the menu.
+- **Six themes** for the menu.
 - **English, Spanish, Romanian and German.**
 - **Where you got it:** most special vehicles and weapons have no known place. When the game ticks one, the menu keeps where you were.
 
@@ -120,7 +120,7 @@ The bottom of the menu shows what the main buttons do where you are. Things with
 | Tour Length | 5 to 20 stops. |
 | Spots on the Map | How many of the closest spots still to find "Show on map" draws: 12, 24 or 48. The Found and All views always show every one. |
 | Circle Size | How big those circles are. |
-| Theme | The colours of the menu: Vice, Tide, Dusk, Paper or Night. |
+| Theme | The colours of the menu: Vice, Tide, Dusk, Paper, Night or Ember. |
 | Button Names | PlayStation, Xbox or automatic. |
 | Language | English, Spanish, Romanian or German. |
 

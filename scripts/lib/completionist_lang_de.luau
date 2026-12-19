@@ -266,6 +266,7 @@ return {
     ["Dusk"] = "Dämmerung",
     ["Paper"] = "Papier",
     ["Night"] = "Nacht",
+    ["Ember"] = "Glut",
     ["E"] = "O",
     ["Button Names"] = "Tastennamen",
     ["The names of the controller buttons in this menu."] = "Die Namen der Controller-Tasten in diesem Menü.",
