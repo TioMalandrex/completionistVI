@@ -6,12 +6,32 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "lua.h"
 #include "lualib.h"
 
 extern "C" {
 __attribute__((visibility("default"), used)) struct shared shared = {SHARED_MAGIC};
 }
+
+#ifdef __PROSPERO__
+// Luau's os.date asks for these. Older system software has no such functions, and the mod shows no dates.
+extern "C" __attribute__((visibility("hidden"), used)) struct tm *gmtime_r(const time_t *at, struct tm *out) {
+    int64_t day = *at / 86400, s = *at % 86400;
+    if (s < 0) { s += 86400; day--; }
+    memset(out, 0, sizeof *out);
+    out->tm_hour = (int)(s / 3600); out->tm_min = (int)(s / 60 % 60); out->tm_sec = (int)(s % 60);
+    out->tm_wday = (int)(((day + 4) % 7 + 7) % 7);
+    int64_t z = day + 719468, era = (z >= 0 ? z : z - 146096) / 146097; // years that start in March
+    int64_t doe = z - era * 146097, yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365, doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    int64_t m = (5 * doy + 2) / 153, year = yoe + era * 400 + (m >= 10);
+    out->tm_mday = (int)(doy - (153 * m + 2) / 5 + 1); out->tm_mon = (int)((m + 2) % 12); out->tm_year = (int)(year - 1900);
+    bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    out->tm_yday = (int)(m >= 10 ? doy - 306 : doy + 59 + leap);
+    return out;
+}
+extern "C" __attribute__((visibility("hidden"), used)) struct tm *localtime_r(const time_t *at, struct tm *out) { return gmtime_r(at, out); }
+#endif
 
 static lua_State *L;
 static int tick_ref, unload_ref;

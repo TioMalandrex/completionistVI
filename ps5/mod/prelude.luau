@@ -165,12 +165,31 @@ do
     end
 end
 local kept = store or {}
-local function commit()
-    if store == nil then
-        return false
+-- Everything that changed in a tick is saved at its end, in one go: the file never has half of a change, and the memory
+-- for it is only needed once. Refused (no memory, during the start)? Then again a second later.
+local changed, pause = false, 0
+local function commit(): boolean
+    changed = store ~= nil
+    return changed
+end
+local function save_changes()
+    if not changed then
+        return
+    elseif pause > 0 then
+        pause -= 1
+        return
     end
-    local out = {}
-    return pcall(encode, kept, out) and host.save(table.concat(out))
+    local ok, done = pcall(function()
+        local out = {}
+        encode(kept, out)
+        return host.save(table.concat(out))
+    end)
+    if ok and done == true then
+        changed = false
+    else
+        pause = 60
+        host.log("could not save, trying again: " .. tostring(done))
+    end
 end
 local function copy(v)
     if type(v) ~= "table" then
@@ -281,10 +300,12 @@ return function(dt)
             faults += 1
             host.log("the mod failed: " .. tostring(why))
             if faults >= 5 then
+                save_changes()
                 error("too many failures")
             end
         end
     end
+    save_changes()
 end, function() -- again and again, until it says true
     for i = #unloads, 1, -1 do
         local ok, more = pcall(unloads[i], "removed")
@@ -299,5 +320,7 @@ end, function() -- again and again, until it says true
             table.remove(rest, i)
         end
     end
+    pause = 0
+    save_changes()
     return #rest == 0
 end

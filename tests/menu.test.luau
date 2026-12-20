@@ -7,6 +7,13 @@ local function tap(k)
     T.wait(250)
 end
 
+-- from the first spot of an open list: its next view (to find, found, all)
+local function view()
+    tap("UP")
+    tap("RIGHT")
+    tap("DOWN")
+end
+
 -- what the game would answer once the destination is set
 local function follow()
     local c = T.calls(SET, SIG)
@@ -312,14 +319,14 @@ T.test("the report goes to the log", function()
     for _ = 1, 3 do
         tap("Q") -- Story, What Next, Settings
     end
-    for _ = 1, 6 do
+    for _ = 1, 10 do
         tap("DOWN")
     end
     tap("RIGHT") -- Language: English -> Spanish
     T.logged("settings: lang es")
     tap("DOWN")
     tap("RETURN") -- Report a Problem
-    T.logged("report: CompletionistVI 1.5.0 on PC")
+    T.logged("report: CompletionistVI 1.6.0 on PC")
     tap("UP")
     tap("RIGHT") -- Romanian
     tap("RIGHT") -- German
@@ -335,11 +342,12 @@ T.test("the menu tells what went up since it was last opened", function()
     T.wait(1000)
     tap("F4") -- opens on Settings: the counts are kept
     T.wait(1000)
-    tap("Q")
-    tap("Q")
-    tap("Q") -- Map, More, Extras
-    tap("DOWN")
-    tap("DOWN")
+    for _ = 1, 5 do
+        tap("Q") -- Map, Sessions, Trophies, More, Extras
+    end
+    for _ = 1, 3 do
+        tap("DOWN")
+    end
     tap("RETURN") -- Books & Comics
     tap("SPACE") -- found
     tap("SPACE") -- the next one too
@@ -358,15 +366,14 @@ T.test("a vehicle can be ticked by hand", function()
     tap("Q") -- Stunts
     tap("Q") -- Discovery
     tap("RETURN") -- Vehicles: all found since the test with the studied animals
-    tap("E")
-    tap("E") -- All
+    view()
+    view() -- All
     local off, on = T.log_count("by hand, not found: m-"), T.log_count("by hand, found: m-")
     tap("RETURN") -- no place to go to, so accept ticks
     T.equal(T.log_count("by hand, not found: m-"), off + 1)
     tap("RETURN")
     T.equal(T.log_count("by hand, found: m-"), on + 1)
-    tap("Q")
-    tap("Q") -- To find
+    view() -- To find
     tap("F4")
 end)
 
@@ -383,11 +390,11 @@ T.test("a whole list goes on the map, and only what changes is drawn again", fun
     tap("SPACE") -- one is found
     tap("LEFT") -- To find: the closest 24
     T.logged("list-jump: 24 of 24 areas on the map")
-    tap("E") -- Found
+    view() -- Found
     tap("LEFT")
     T.wait(500)
     T.logged("list-jump: the whole list, 1 of 1 on the map, 1 found")
-    tap("E") -- All
+    view() -- All
     tap("LEFT")
     T.wait(1000)
     T.logged("list-jump: the whole list, 130 of 130 on the map, 1 found")
@@ -526,7 +533,7 @@ T.test("a full map: what does not fit is told once", function()
     T.wait(1000)
     T.equal(T.log_count("the whole list, 0 of 130") > before, true) -- tried again every 5 seconds
     tap("LEFT")
-    tap("E") -- To find
+    view() -- To find
     tap("BACKSPACE")
     tap("F4")
 end)
@@ -555,8 +562,8 @@ T.test("the closest collectibles are on the minimap, and follow the player", fun
     T.wait(3000)
     new(ADD)
     tap("F4") -- Stunts
-    for _ = 1, 3 do
-        tap("E") -- Extras, More, Map
+    for _ = 1, 5 do
+        tap("E") -- Extras, More, Trophies, Sessions, Map
     end
     for _ = 1, 3 do
         tap("DOWN")
@@ -604,12 +611,16 @@ T.test("everything for 100% goes on the map, and one line clears it all", functi
     tap("RETURN")
     T.wait(1500)
     T.logged("all-100: the whole list, 200 of 200 on the map, 0 found")
-    tap("Q") -- More
+    for _ = 1, 3 do
+        tap("Q") -- Sessions, Trophies, More
+    end
     tap("DOWN")
     tap("LEFT") -- a list, from the page itself
     T.wait(500)
     T.logged("all-100: off the map") -- only what is picked
-    tap("E")
+    for _ = 1, 3 do
+        tap("E")
+    end
     tap("DOWN")
     tap("RETURN") -- Clear the Map
     T.wait(1500)
@@ -649,7 +660,7 @@ T.test("every theme has every colour", function()
 end)
 
 T.test("translations keep the space after a colon", function()
-    for _, lang in ipairs({ "es", "ro", "de" }) do
+    for _, lang in ipairs({ "es", "ro", "de", "pt" }) do
         for en, text in pairs(require("completionist_lang_" .. lang)) do
             if string.sub(en, -2) == ": " then
                 T.equal(string.sub(text, -2), ": ", lang .. ": " .. en)
@@ -657,4 +668,451 @@ T.test("translations keep the space after a colon", function()
         end
         T.wait(50)
     end
+end)
+
+T.test("a trophy is ticked by hand", function()
+    tap("Q") -- the menu is open, on Map
+    tap("Q") -- Trophies
+    for _ = 1, 12 do
+        tap("DOWN")
+    end
+    tap("RETURN") -- Strangers & Freaks
+    T.logged("trophy by hand, done: trophy:strangers")
+    tap("RETURN")
+    T.logged("trophy by hand, not done: trophy:strangers")
+    T.equal(#require("completionist_trophies").page.lines, 55)
+end)
+
+T.test("every trophy has its own id, a grade and a hint", function()
+    local TROPHIES = require("completionist_trophies")
+    local seen, grades = {}, { platinum = 0, gold = 0, silver = 0, bronze = 0 }
+    for _, l in ipairs(TROPHIES.page.lines) do
+        T.equal(seen[l.trophy], nil, l.trophy)
+        seen[l.trophy] = true
+        grades[l.grade] += 1
+        T.equal(#l.hint > 10, true, l.trophy)
+        T.equal(TROPHIES.tint(l.grade, false)[4], 1)
+    end
+    T.equal(table.concat({ grades.platinum, grades.gold, grades.silver, grades.bronze }, " "), "1 2 6 46")
+end)
+
+T.test("what is typed is searched, and the matches open as a list", function()
+    tap("Q") -- More
+    tap("Q") -- Extras
+    tap("DOWN")
+    tap("RETURN") -- Search
+    T.wait(400)
+    T.press("K")
+    T.wait(600)
+    T.equal(T.log_count('search "'), 0) -- one letter is too short
+    for _, k in ipairs({ "A", "N", "D", "I" }) do
+        T.press(k)
+        T.wait(100)
+    end
+    T.wait(1200)
+    T.logged('search "kandi": ')
+    T.equal(T.log_count('search "kandi": 0 '), 0)
+    local n = T.log_count("settings: ") + T.log_count("trophy by hand")
+    T.press("S") -- with C it would be the menu's own shortcut
+    T.press("C")
+    T.wait(600)
+    T.press("BACK")
+    T.wait(200)
+    T.press("BACK")
+    T.wait(900)
+    T.press("RETURN")
+    T.wait(500)
+    T.equal(T.log_count("settings: ") + T.log_count("trophy by hand"), n)
+    local off = T.log_count("by hand, not found: c-") -- every card is found since an earlier test
+    tap("SPACE")
+    T.equal(T.log_count("by hand, not found: c-"), off + 1)
+    tap("SPACE") -- the list stays
+    T.equal(T.log_count("by hand, not found: c-"), off + 1)
+    tap("BACKSPACE") -- back on Extras
+    tap("F4")
+end)
+
+T.test("Enter right after the last letter still shows the matches", function()
+    tap("F4") -- Extras, on Search
+    tap("RETURN")
+    for _ = 1, 5 do
+        T.press("BACK")
+        T.wait(60)
+    end
+    for _, k in ipairs({ "F", "L", "A", "M", "I" }) do
+        T.press(k)
+        T.wait(60)
+    end
+    T.press("RETURN")
+    T.wait(900)
+    T.logged('search "flami": ')
+    local n = T.log_count("destination ") + T.log_count("by hand, ")
+    tap("SPACE") -- the first match
+    tap("SPACE")
+    T.equal(T.log_count("destination ") + T.log_count("by hand, ") >= n + 1, true)
+    tap("BACKSPACE")
+    tap("F4")
+end)
+
+T.test("a list folds out under its line, and the rest of the page stays", function()
+    tap("F4") -- Extras, on Search
+    tap("UP") -- Closest To You
+    tap("DOWN")
+    tap("DOWN")
+    tap("RETURN") -- Ahol Street Art: folds out, on its first spot
+    tap("UP") -- Show
+    tap("UP") -- Sort
+    tap("UP") -- its own line again
+    tap("RETURN") -- folds in
+    tap("RETURN") -- and out
+    for _ = 1, 4 do
+        tap("UP")
+    end -- Search
+    local n = T.log_count("tour of book")
+    tap("DOWN")
+    tap("RETURN") -- folds in
+    tap("DOWN") -- so the next line is Books & Comics
+    tap("SPACE")
+    T.equal(T.log_count("tour of book"), n + 1)
+    tap("SPACE") -- ends it
+    tap("RETURN") -- Books & Comics
+    for _ = 1, 4 do
+        tap("UP")
+    end -- the line above
+    tap("RETURN") -- opens that one: only one is open at a time
+    tap("BACKSPACE") -- folds in
+    tap("BACKSPACE") -- closes the menu
+    tap("SPACE")
+    T.equal(T.log_count("tour of "), T.log_count("tour of flamingo") + n + 1)
+    tap("F4")
+    tap("UP")
+    tap("F4")
+end)
+
+T.test("a list is sorted by name, and that is kept", function()
+    local SORT = require("completionist_sort")
+    local art
+    for _, c in ipairs(require("completionist_extra")) do
+        art = if c.id == "art" then c else art
+    end
+    local first
+    for i, s in ipairs(art.spots) do
+        local l = { name = s[5] or (art.one .. " " .. i), id = s[1], dist = 0, cat = art }
+        if first ~= nil then
+            local two = { first, l }
+            SORT.list(two, art, "name", tostring)
+            l = two[1]
+        end
+        first = l
+    end
+    tap("F4") -- Extras, on Search
+    tap("DOWN")
+    tap("RETURN") -- Ahol Street Art
+    view()
+    view() -- All
+    tap("UP")
+    tap("UP") -- Sort
+    tap("RIGHT")
+    T.logged("sorted by name")
+    tap("DOWN")
+    tap("DOWN")
+    local n = T.log_count("destination " .. first.id .. " ")
+    tap("RETURN") -- the first one by name becomes the destination
+    T.equal(T.log_count("destination " .. first.id .. " "), n + 1)
+    tap("RETURN") -- and ends again
+    tap("UP")
+    tap("RIGHT") -- To find
+    tap("UP")
+    tap("LEFT") -- only two ways: a piece of art belongs to no set
+    T.logged("sorted by near")
+    T.equal(T.log_count("sorted by group"), 0)
+    tap("BACKSPACE")
+    tap("UP")
+    tap("F4")
+end)
+
+T.test("the orders of lists and pages", function()
+    local SORT = require("completionist_sort")
+    local function spot(name, dist, note)
+        return { id = name .. dist, name = name, dist = dist, note = note, cat = { name = "Safes" } }
+    end
+    local function names(a)
+        local out = {}
+        for i, s in ipairs(a) do
+            out[i] = s.name
+        end
+        return table.concat(out, ", ")
+    end
+    local cards = { spots = { spot("b", 1, "Set: Two. In a safe."), spot("\u{C9}a 10", 2, "Set: One"), spot("Ea 9", 3, "Set: Two"), spot("a", 4, "Set: One") } }
+    T.equal(table.concat(SORT.choices(cards), " "), "near name group")
+    local list = table.clone(cards.spots)
+    SORT.list(list, cards, "near", tostring)
+    T.equal(names(list), "b, \u{C9}a 10, Ea 9, a")
+    SORT.list(list, cards, "name", tostring)
+    T.equal(names(list), "a, b, Ea 9, \u{C9}a 10")
+    SORT.list(list, cards, "group", tostring)
+    T.equal(names(list), "\u{C9}a 10, a, b, Ea 9")
+    T.equal(SORT.name("group", cards, function(s)
+        return if s == "Set: " then "Conjunto: " else s
+    end), "Conjunto")
+    T.equal(table.concat(SORT.choices({ spots = { { nowhere = true, name = "x" } } }), " "), "name")
+    T.equal(table.concat(SORT.choices({ spots = {} }), " "), "name")
+    T.equal(table.concat(SORT.choices({ mixed = true, spots = list }), " "), "near name group")
+    local page = { lines = { { name = "Closest To You", cat = "near" }, { name = "Search", action = "search" }, { name = "C", part = 0.2 }, { name = "A", part = 1, done = true },
+        { name = "B", part = 0.7 }, { name = "D" } } }
+    SORT.page(page, "plain", tostring)
+    T.equal(names(page.lines), "Closest To You, Search, C, A, B, D")
+    SORT.page(page, "done", tostring)
+    T.equal(names(page.lines), "Closest To You, Search, B, C, D, A")
+    SORT.page(page, "name", tostring)
+    T.equal(names(page.lines), "Closest To You, Search, A, B, C, D")
+    SORT.page(page, "plain", tostring)
+    T.equal(names(page.lines), "Closest To You, Search, C, A, B, D")
+end)
+
+T.test("letters with marks are found without them", function()
+    local SEARCH = require("completionist_search")
+    T.equal(SEARCH.plain("Vice City Club de F\u{FA}tbol"), "vice city club de futbol")
+    T.equal(SEARCH.plain("\u{C9}COLE \u{E7}a \u{F1}"), "ecole ca n")
+end)
+
+T.test("a shortcut leads to the closest spot, then to the next one", function()
+    tap("F4")
+    tap("E")
+    tap("E")
+    tap("E")
+    tap("E")
+    tap("E") -- Extras, More, Trophies, Sessions, Map, Settings
+    tap("DOWN")
+    tap("DOWN")
+    tap("DOWN") -- Nearest: Controller
+    for _ = 1, 9 do
+        if T.log_count("settings: near_pad sticks") > 0 then
+            break
+        end
+        tap("RIGHT")
+    end
+    T.equal(T.log_count("settings: near_pad down"), 0) -- those are the menu's own buttons
+    tap("UP")
+    tap("RIGHT") -- Nearest: Keyboard, F3
+    T.logged("settings: near_key F3")
+    tap("RIGHT") -- not F4: that opens the menu
+    T.logged("settings: near_key F6")
+    T.equal(T.log_count("settings: near_key F4"), 0)
+    tap("F6") -- not while the menu is open
+    T.equal(T.log_count("closest: "), 0)
+    tap("F4")
+    T.fake("MAP::IS_WAYPOINT_ACTIVE", "b", false)
+    T.fake("ENTITY::GET_ENTITY_COORDS", "v3", -820, -555, 0)
+    T.wait(1000)
+    tap("F6")
+    T.equal(T.log_count("closest: "), 1)
+    follow()
+    tap("F6")
+    T.equal(T.log_count("closest: "), 2)
+    follow()
+    local c = T.calls(SET, SIG)
+    T.equal(c[#c][1] ~= c[#c - 1][1] or c[#c][2] ~= c[#c - 1][2], true)
+    local function far(p)
+        return math.sqrt((p[1] + 820) ^ 2 + (p[2] + 555) ^ 2)
+    end
+    T.equal(far(c[#c]) >= far(c[#c - 1]), true)
+    T.pad_hold("LS")
+    T.pad_hold("RS")
+    T.wait(300)
+    T.pad_release("LS")
+    T.pad_release("RS")
+    T.wait(300)
+    T.equal(T.log_count("closest: "), 3)
+    tap("F4") -- Settings, on Nearest: Keyboard
+    tap("DOWN")
+    tap("RIGHT") -- Off
+    tap("RIGHT") -- not Down, that is the menu's: Up
+    T.logged("settings: near_pad up")
+    tap("UP")
+    tap("F4")
+    T.pad_hold("DPAD_UP") -- running forward, then a look behind
+    T.wait(200)
+    T.pad_hold("RS")
+    T.wait(300)
+    T.equal(T.log_count("closest: "), 3)
+    T.pad_release("DPAD_UP")
+    T.wait(200)
+    T.pad_hold("DPAD_UP") -- the stick first, then the D-pad
+    T.wait(300)
+    T.pad_release("DPAD_UP")
+    T.pad_release("RS")
+    T.wait(300)
+    T.equal(T.log_count("closest: "), 4)
+end)
+
+T.test("a list open on the Sessions page closes when its line goes", function()
+    T.fake("STATS::STAT_ID_GET_FLOAT", "b", true) -- the test tool gives 0 for every count
+    T.wait(6000)
+    T.logged("session: from 0.0%")
+    tap("F4") -- Settings
+    for _ = 1, 5 do
+        tap("Q")
+    end -- Extras
+    for _ = 1, 3 do
+        tap("DOWN")
+    end
+    tap("RETURN") -- Books & Comics
+    view()
+    view() -- All
+    for _ = 1, 3 do
+        tap("DOWN")
+    end
+    tap("SPACE") -- the fourth one
+    T.logged("by hand, found: book")
+    tap("BACKSPACE")
+    T.wait(6000) -- the session counts now and then
+    for _ = 1, 3 do
+        tap("E")
+    end -- Sessions
+    for _ = 1, 3 do
+        tap("DOWN")
+    end
+    tap("RETURN") -- +1 Books & Comics
+    for _ = 1, 3 do
+        tap("DOWN")
+    end
+    local n = T.log_count("by hand, not found: book")
+    tap("SPACE")
+    T.equal(T.log_count("by hand, not found: book"), n + 1)
+    T.wait(6000) -- nothing went up any more: the line goes
+    tap("UP")
+    tap("DOWN")
+    T.equal(T.log_count("update failed"), 0)
+    T.equal(T.log_count("hud failed"), 0)
+    tap("BACKSPACE")
+end)
+
+T.test("another save soon after, and ticks from the other copy, are not this session's", function()
+    local SESSION = require("completionist_session")
+    local time = 1800000000
+    local lines = { ["c:card"] = { name = "Trading Cards", hint = "x", cat = "card" } }
+    local function start()
+        SESSION.again()
+        SESSION.use({ L = tostring, F = string.format, log = function() end, keep = vise.storage.set, now = function()
+            return time
+        end, tracked = lines })
+    end
+    local function play(from, spots)
+        for i = 0, 30 do
+            time += 5
+            SESSION.look(5, from + i / 100, spots + i, { ["c:card"] = spots + i })
+        end
+    end
+    vise.storage.remove("sessions")
+    start()
+    play(40, 60)
+    SESSION.save()
+    time += 120
+    start() -- two minutes later, a new game
+    play(1, 0)
+    local page = {}
+    SESSION.fill(page)
+    T.equal(page[3].value, "30")
+    T.equal(page[2].value, "1.0% \u{2192} 1.3%")
+    T.equal(page[5].value, "30 found, 2 min") -- the one before is kept as it was
+    SESSION.imported()
+    time += 5
+    SESSION.look(5, 1.3, 130, { ["c:card"] = 130 })
+    SESSION.fill(page)
+    T.equal(page[3].value, "30")
+    T.equal(page[4].value, "+30")
+    SESSION.look(5, 1.3, 131, { ["c:card"] = 131 })
+    SESSION.fill(page)
+    T.equal(page[3].value, "31")
+    vise.storage.remove("sessions")
+end)
+
+T.test("what is found in a session is kept, also when the mod starts again", function()
+    local SESSION = require("completionist_session")
+    T.fake("STATS::STAT_ID_GET_FLOAT", "b", true) -- the test tool gives 0 for every count
+    T.wait(6000)
+    T.logged("session: from 0.0%")
+    local time, kept = 1800000000, nil
+    local lines = { ["c:card"] = { name = "Trading Cards", hint = "x", cat = "card" }, ["p:story"] = { name = "Story", hint = "y" } }
+    local function start()
+        SESSION.use({ L = function(s)
+            return s
+        end, F = string.format, log = function() end, keep = vise.storage.set, now = function()
+            return time
+        end, tracked = lines })
+    end
+    vise.storage.remove("sessions")
+    SESSION.again() -- as after a start
+    start()
+    SESSION.look(5, 10, 100, { ["c:card"] = 5, ["p:story"] = 3 })
+    for i = 1, 30 do
+        time += 5
+        SESSION.look(5, 10 + i / 30, 100 + i, { ["c:card"] = 5 + i, ["p:story"] = 3 })
+    end
+    local page = {}
+    SESSION.fill(page)
+    T.equal(page[1].value, "2 min")
+    T.equal(page[2].value, "10.0% \u{2192} 11.0%")
+    T.equal(page[3].value, "30")
+    T.equal(page[4].name .. " " .. page[4].value, "Trading Cards +30")
+    T.equal(#page, 4)
+    SESSION.save()
+    kept = vise.storage.get("sessions")
+    T.equal(kept, "1800000150|155|30|10.0|11.0|c:card=30")
+    SESSION.again()
+    time += 300 -- five minutes later: the same session
+    start()
+    SESSION.look(5, 11, 130, { ["c:card"] = 35, ["p:story"] = 3 })
+    SESSION.look(60, 11, 131, { ["c:card"] = 36, ["p:story"] = 3 })
+    SESSION.fill(page)
+    T.equal(page[3].value, "31")
+    T.equal(page[4].value, "+31")
+    SESSION.again()
+    time += 7200 -- two hours later: a new one
+    start()
+    SESSION.look(5, 11, 131, { ["c:card"] = 36, ["p:story"] = 3 })
+    SESSION.fill(page)
+    T.equal(page[3].value, "0")
+    T.equal(page[4].name, "2 h ago")
+    T.equal(page[4].value, "31 found, 3 min")
+    SESSION.look(5, 11, 131, { ["c:card"] = 36, ["p:story"] = 1 }) -- a count went down: another save
+    SESSION.look(5, 2, 131, { ["c:card"] = 36, ["p:story"] = 1 })
+    SESSION.fill(page)
+    T.equal(page[1].value, "-")
+    vise.storage.remove("sessions")
+end)
+
+T.test("the progress box hides when the game says so", function()
+    T.fake("CAMERA::IS_SCREEN_FADED_OUT", "b", true)
+    T.wait(1000)
+    T.logged("progress box: hidden, a fade")
+    T.fake("CAMERA::IS_SCREEN_FADED_OUT", "b", false)
+    local n = T.log_count("progress box: can be seen")
+    T.wait(1000)
+    T.equal(T.log_count("progress box: can be seen"), n + 1)
+end)
+
+T.test("more ticks than fit in one text come over and are saved", function()
+    local before = T.log_count("ticks brought over")
+    local piece, size, sent, pieces = {}, 0, 0, 0
+    for _, name in ipairs({ "completionist_data", "completionist_extra", "completionist_activities" }) do
+        for _, cat in ipairs(require(name) :: any) do
+            for _, s in ipairs(cat.spots) do
+                table.insert(piece, s[1])
+                size += #s[1] + 1
+                sent += 1
+                if size > 3900 then
+                    pieces += 1
+                    vise.events.emit("completionist_import", table.concat(piece, "\n"))
+                    T.wait(600)
+                    piece, size = {}, 0
+                end
+            end
+        end
+    end
+    T.equal(sent > 1500, true)
+    T.equal(T.log_count("ticks brought over"), before + pieces)
+    T.equal(T.log_count("could not save"), 0)
+    T.equal(T.log_count("on_tick handler stopped"), 0)
 end)

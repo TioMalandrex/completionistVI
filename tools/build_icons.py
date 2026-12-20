@@ -139,13 +139,21 @@ def map_(p):
 def gear(p):
     for a in range(0, 180, 45): p.turned(lambda q: q.box(19.5, 3, 28.5, 45, 2), a)
     p.dot(24, 24, 15); p.dot(24, 24, 7, c=0)
+def trophy(p):
+    p.ring(13, 15, 7.5, 3.4); p.ring(35, 15, 7.5, 3.4); p.box(13, 4, 35, 12); p.d.pieslice([13 * S, -4 * S, 35 * S, 29 * S], 0, 180, fill=255)
+    p.box(21.5, 26, 26.5, 37); p.box(16, 33, 32, 38, 1); p.box(12, 38, 36, 44, 1.5); p.star(24, 14, 6, c=0)
+def clock(p): p.dot(24, 24, 19.5); p.dot(24, 24, 15, c=0); p.line((24, 13), (24, 25), (32, 30), w=4)
+def fold(p): p.line((9, 17), (24, 32), (39, 17), w=6.5)
+def unfold(p): p.line((17, 9), (32, 24), (17, 39), w=6.5)
+def sort(p): p.line((8, 12), (40, 12), w=6.5); p.line((8, 24), (30, 24), w=6.5); p.line((8, 36), (20, 36), w=6.5)
+def search(p): p.ring(20, 20, 15, 5.5); p.line((30.5, 30.5), (41, 41), w=8)
 def check(p): p.line((8, 25), (19, 36), (40, 12), w=7)
 def back(p): p.poly((36, 6), (36, 42), (8, 24))
 def forth(p): p.poly((12, 6), (12, 42), (40, 24))
 def left(p): p.box(0, 0, 60, 48, 14)
 def right(p): p.box(-12, 0, 48, 48, 14)
 def corner(qx, qy): return lambda p: p.dot(48 - 48 * qx, 48 - 48 * qy, 48)
-PARTS = dict(c00=corner(0, 0), c10=corner(1, 0), c01=corner(0, 1), c11=corner(1, 1), near=near, nextup=nextup, story=story, explore=explore, activities=trial, discover=discover, stunts=jump, extras=extras, more=more, map=map_, gear=gear, check=check, back=back, forth=forth, left=left, right=right)
+PARTS = dict(c00=corner(0, 0), c10=corner(1, 0), c01=corner(0, 1), c11=corner(1, 1), near=near, nextup=nextup, story=story, explore=explore, activities=trial, discover=discover, stunts=jump, extras=extras, more=more, map=map_, gear=gear, check=check, back=back, forth=forth, left=left, right=right, trophy=trophy, clock=clock, search=search, fold=fold, unfold=unfold, sort=sort)
 
 def art(folder):
     """The menu's picture: every icon in white, 44 x 44 in cells of 46, two rows. On PS5 it goes under the letters (gen.py)."""

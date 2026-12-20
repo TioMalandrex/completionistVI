@@ -1,3 +1,23 @@
+## v1.6.0
+
+- **Lists open in place:** a list now folds out under its line, with the rest of the page still around it. Press the line again, or back, to close it. Its Show row picks the ones to find, the found ones or all; L1 / R1 (Q / E) always change the page.
+- **Sorting:** open lists have a Sort row: the closest first, by name, or cards by set. Lists with no places, like Vehicles, are always by name. Sort Pages on the Settings page does the same for the lines of a page: standard, closest to done, or by name.
+- **Trophies:** a page with all 55 and what to do for each. The ones the game counts fill in by themselves, the rest you tick yourself.
+- **Nearest without the menu:** hold R3 and press D-pad up to be sent to the closest spot still to find. Press again for the next one. It picks from your lists on the map, or else from everything that counts for 100%. On PC you can pick a key for it too.
+- **Progress box:** your percentage and the count of the list you are busy with, in a small box on the screen. Move it or turn it off on the Settings page.
+- **Sessions:** a page with what you found since you started the game, how fast, and your last sessions.
+- **Search:** on the Extras page, find any spot or list by name, with the controller or the keyboard.
+- **Fixed (PS5):** the arrow in "74.1% → 75.3%" showed as a dash.
+- **Fixed (PC):** with more than about 1,100 ticks, the mod stopped at the next one and saved nothing more.
+- **Fixed (PC):** bringing over more than about 220 ticks from your other copy did nothing.
+- **Fixed:** with many lists on the map, the mod could stop for lack of memory when the game started, or when you changed a map setting.
+- **Fixed:** putting a list on the map or reporting a problem in the first 20 seconds could forget the lists you had on the map last time.
+- **Fixed (PC):** in a vehicle, the controller shortcut could open the menu and close it again at once.
+- **Fixed:** in German, the names of weapon variants started with a "?".
+- **Fixed:** Kenton's Treasures could show 6/5.
+- **Fixed (PC):** when another program was reading the file with your ticks, the last tick could be missing from it. The mod now tries again.
+- **PS5:** the mod no longer needs two functions that older system software, like 4.51, does not have. Not tested there yet. When something else is missing, the log now lists all of it.
+
 ## v1.5.0
 
 - **Brazilian Portuguese:** the menu, the lists and the names of places, with the names the Brazilian Portuguese game uses. Pick it on the Settings page, then restart the game: the names of places change at the next start. Some trading cards and treasure hints are still in English.

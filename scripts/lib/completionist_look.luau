@@ -27,12 +27,16 @@ local THEMES: { [string]: Theme } = {
 }
 look.choices = { { "vice", "Vice" }, { "tide", "Tide" }, { "dusk", "Dusk" }, { "paper", "Paper" }, { "night", "Night" }, { "ember", "Ember" } }
 
+-- From one value to another. The letters of the PS5 version have no good arrow.
+look.arrow = if (vise :: any).platform == "ps5" then ">" else "\u{2192}"
+
 local C: Theme = {}
 look.colours = C -- the same table always, so everything that has it follows
 function look.use(id: string)
     for k, v in pairs(THEMES[id] or THEMES.vice) do
         C[k] = v
     end
+    C.fold = { C.track[1], C.track[2], C.track[3], 0.045 } -- behind the rows of an open list
 end
 look.use("vice")
 

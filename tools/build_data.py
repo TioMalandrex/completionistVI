@@ -44,7 +44,7 @@ for cid, name, one, hint in CATS:
         nm = p.get("nm") or (p.get("k") if cid == "gang" else None)
         out.append(f"{{ {q(p['i'])}, {p['x']}, {p['y']}, {p['z']}" + (f", {q(nm)}" if nm else "")
                    + (f", key = {int(p['k'], 16):#x}" if cid in ("card", "ocio") and p.get("k") else "")
-                   + (f", note = {q('Set: ' + p['set'])}" if p.get("set") else "") + (f", code = {q(p['code'])}" if p.get("code") else "") + " },")
+                   + (f", note = {q('Set: ' + p['set'] + ('' if p.get('k') else '. Tick this one yourself.'))}" if p.get("set") else "") + (f", code = {q(p['code'])}" if p.get("code") else "") + " },")
     out.append("    } },")
 out.append("} :: { any }")
 open(sys.argv[3], "w", encoding="utf8", newline="\n").write("\n".join(out) + "\n")

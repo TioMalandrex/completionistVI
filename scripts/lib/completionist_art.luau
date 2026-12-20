@@ -72,4 +72,10 @@ return { w = 2048, h = 94, cell = 46, cols = 44, names = {
     "forth",
     "left",
     "right",
+    "trophy",
+    "clock",
+    "search",
+    "fold",
+    "unfold",
+    "sort",
 } }

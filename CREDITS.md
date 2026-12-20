@@ -9,6 +9,7 @@
 - Stunt jump challenge texts: the game's own, as listed by GTAVIMap.
 - German translation and the Ember theme: [corgan2222](https://github.com/corgan2222). The German names come from the German game, as listed by [gta6-text-lang](https://github.com/psviethoa/gta6-text-lang).
 - Brazilian Portuguese translation: Leandro Moreira ([TioMalandro](https://github.com/TioMalandrex)). The Brazilian Portuguese names come from the Brazilian Portuguese game, as listed by [gta6-text-lang](https://github.com/psviethoa/gta6-text-lang).
+- Trophy names: the game's own. What to do for each is in our own words, with help from player guides.
 - Runs on VISE and its UI kit.
 
 Everything else was read from the game's own map data. No game files are included.

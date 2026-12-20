@@ -10,8 +10,12 @@ for b in sys.argv[2:]:
     b, _, held = b.partition("*")
     stick = b[0] == "~" # the stick: the game says the same as for the button, the controller does not
     b = b.lstrip("~")
-    pad = ["PAD_R3", "PAD_DOWN"] if b == "open" else ["PAD_" + b.upper()]
-    game = ["INPUT_SCRIPT_RS", "INPUT_SCRIPT_PAD_DOWN"] if b == "open" else [CODE[b]]
+    way = dict(open="DOWN", nearest="UP").get(b) # the two shortcuts: R3 and the D-pad
+    pad = ["PAD_R3", "PAD_" + way] if way else ["PAD_" + b.upper()]
+    game = ["INPUT_SCRIPT_RS", "INPUT_SCRIPT_PAD_" + way] if way else [CODE[b]]
+    if b == "nearest": # first the stick, then the D-pad
+        print(at, pad[0]), print(at, game[0])
+        at += 1
     for i in range(int(held or 3)):
         # RAW, as on a vehicle: only the controller knows
         for c in game if stick else pad if os.environ.get("RAW") else pad + game:

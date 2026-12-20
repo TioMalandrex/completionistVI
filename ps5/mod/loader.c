@@ -98,7 +98,7 @@ static const struct { uint32_t at; uint8_t n, code[16]; } SAME[] = {
 extern const uint8_t mod_bin[], mod_load[], mod_load_end[];
 
 #ifndef PLACE
-#define PLACE 7 // goes up when the letter sheet changes: an older version's is not used again
+#define PLACE 8 // goes up when the letter sheet changes: an older version's is not used again
 #endif
 struct place { uint32_t magic, pid; uint64_t image, shared; }; // kept in DIR/running
 #ifdef HOST_TEST
@@ -287,8 +287,8 @@ static bool mail_all(uint64_t shared, uint32_t kind, void *b, uint32_t n, int pa
     return true;
 }
 
-// Ticks from the other copy of the mod (a PC's completionist.json, put here as import.json): its "ticked" text
-// goes into the saved file as "import", which the mod adds to its own ticks. Used once, then renamed.
+// Ticks from the other copy of the mod (a PC's completionist.json, put here as import.json): its texts "ticked", "ticked2"
+// and so on go into the saved file as "import", which the mod adds to its own ticks. Used once, then renamed.
 static uint32_t add_import(char *b, uint32_t len) {
     static char in[SAVE_SIZE + 1];
     FILE *f = fopen(DIR "/import.json", "r");
@@ -297,13 +297,27 @@ static uint32_t add_import(char *b, uint32_t len) {
     fclose(f);
     in[n] = 0;
     rename(DIR "/import.json", DIR "/import.used.json");
-    char *v = strstr(in, "\"ticked\"");
-    if (v) for (v += 8; *v == ' ' || *v == '\t' || *v == '\r' || *v == '\n' || *v == ':'; v++) {}
-    char *e = v && *v == '"' ? v + 1 : NULL;
-    while (e && *e && *e != '"') e += e[0] == '\\' && e[1] ? 2 : 1;
-    if (!e || *e != '"') { say("import.json has no ticks"); return len; }
+    static char v[SAVE_SIZE + 4]; // all of them as one text, with its quotes
+    uint32_t vl = 1, at = 0;
+    v[0] = '"';
+    for (int piece = 1;; piece++) {
+        char key[24];
+        if (piece == 1) strcpy(key, "\"ticked\""); else snprintf(key, sizeof key, "\"ticked%d\"", piece);
+        char *t = strstr(in, key);
+        if (!t) break;
+        for (t += strlen(key); *t == ' ' || *t == '\t' || *t == '\r' || *t == '\n' || *t == ':'; t++) {}
+        if (*t != '"') break;
+        char *e = ++t;
+        while (*e && *e != '"') e += e[0] == '\\' && e[1] ? 2 : 1;
+        if (*e != '"') break;
+        if (vl > 1) { v[vl++] = '\\'; v[vl++] = 'n'; }
+        memcpy(v + vl, t, e - t); // together never longer than the file they come from
+        vl += e - t;
+    }
+    if (vl == 1) { say("import.json has no ticks"); return len; }
+    v[vl++] = '"';
     static const char head[] = "{\"import\":";
-    uint32_t hl = sizeof head - 1, vl = (uint32_t)(e + 1 - v), at = 0;
+    uint32_t hl = sizeof head - 1;
     while (at < len && b[at] != '{') at++;
     uint32_t rest = at < len ? len - at - 1 : 0; // what follows the old file's "{"
     uint32_t i = at + 1;
@@ -431,13 +445,15 @@ static int session(void) {
         uint64_t full = p.image + v;
         memcpy(m + at, &full, 8);
     }
+    bool all = true;
     for (uint32_t i = 0; i < h.imports; i++, r += 32) {
         uint32_t at;
         memcpy(&at, r, 4);
         uint64_t v = import((const char *)r + 4);
-        if (!v) { say("missing: %s", (const char *)r + 4); return stop("this system software is missing a function."); }
+        if (!v) { say("missing: %s", (const char *)r + 4); all = false; } // all of them in the log, not only the first
         memcpy(m + at, &v, 8);
     }
+    if (!all) return stop("this system software is missing a function.");
     int32_t rel = (int32_t)(next - (p.image + h.next_lock + 4));
     uint64_t back = site + 5;
     memcpy(m + h.next_lock, &rel, 4);
