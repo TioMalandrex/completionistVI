@@ -1,3 +1,9 @@
+## v1.5.0
+
+- **Brazilian Portuguese:** the menu, the lists and the names of places, with the names the Brazilian Portuguese game uses. Pick it on the Settings page, then restart the game: the names of places change at the next start. Some trading cards and treasure hints are still in English.
+
+The translation is by [TioMalandrex](https://github.com/TioMalandrex). Thank you!
+
 ## v1.4.0
 
 - **German:** the menu, the lists and the names of places, with the names the German game uses. Pick it on the Settings page, then restart the game: the names of places change at the next start.
