@@ -51,7 +51,7 @@ A menu for GTA VI on PC and PS5 that shows what is left for 100% and takes you t
 - **PC and PS5:** your ticks can go from one to the other (see [below](#your-ticks-on-pc-and-ps5)).
 - **Keyboard and controller,** with Xbox or PlayStation button names.
 - **Six themes** for the menu: Vice, Tide, Dusk, Paper, Night and Ember.
-- **English, Spanish, Romanian and German.** The German names are the ones the German game uses.
+- **English, Spanish, Romanian, German and Brazilian Portuguese.** The German and Brazilian Portuguese names are the ones those games use.
 - **Where you got it:** most special vehicles and weapons have no known place. When the game ticks one, the menu keeps where you were.
 
 ## PC
@@ -128,7 +128,7 @@ The bottom of the menu shows what the main buttons do where you are. Things with
 | Circle Size | How big those circles are. |
 | Theme | The colours of the menu: Vice, Tide, Dusk, Paper, Night or Ember. |
 | Button Names | PlayStation, Xbox or automatic. |
-| Language | English, Spanish, Romanian or German. |
+| Language | English, Spanish, Romanian, German or Brazilian Portuguese. |
 
 ## Your ticks on PC and PS5
 
@@ -155,7 +155,7 @@ Ticks are only added, never taken away. Each file is used once.
 
 **Languages**
 
-- The names the game gives things stay in English, except in German: there they are the names of the German game. Letters the menu's font does not have, like á or ș, are written plainly.
+- The names the game gives things stay in English, except in German and Brazilian Portuguese: there they are the names of the German and the Brazilian Portuguese game. Letters the menu's font does not have, like á or ș, are written plainly.
 
 **PS5**
 
