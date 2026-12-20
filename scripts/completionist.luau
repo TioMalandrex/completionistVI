@@ -26,20 +26,22 @@ local VERSION = "1.4.0"
 local PLAIN: { [string]: string } = { ["á"] = "a", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["Á"] = "A", ["É"] = "E", ["Í"] = "I",
     ["Ó"] = "O", ["Ú"] = "U", ["Ñ"] = "N", ["¿"] = "", ["¡"] = "", ["ă"] = "a", ["â"] = "a", ["î"] = "i", ["ș"] = "s", ["ț"] = "t",
     ["ß"] = "ss", ["Ä"] = "Ae", ["Ö"] = "Oe", ["Ü"] = "Ue",
+    ["ã"] = "a", ["õ"] = "o", ["ê"] = "e", ["ô"] = "o", ["Ã"] = "A", ["Õ"] = "O", ["Ê"] = "E", ["Ô"] = "O",
     ["ş"] = "s", ["ţ"] = "t", ["Ă"] = "A", ["Â"] = "A", ["Î"] = "I", ["Ș"] = "S", ["Ț"] = "T", ["Ş"] = "S", ["Ţ"] = "T" }
 local function fold(s: string): string
     return (string.gsub(s, "[\xC2-\xDF][\x80-\xBF]", PLAIN)) -- a letter that is not in PLAIN stays
 end
--- The same for a title in capitals: string.upper leaves ä, ö and ü small, and the font has no big ones.
+-- The same for a title in capitals: string.upper leaves ä, ö, ü and ç small, and the font has no big ones.
 local function capitals(s: string): string
-    return string.upper((string.gsub(s, "\xC3[\xA4\xB6\xBC]", { ["ä"] = "ae", ["ö"] = "oe", ["ü"] = "ue" })))
+    return string.upper((string.gsub(s, "\xC3[\xA4\xA7\xB6\xBC]", { ["ä"] = "ae", ["ç"] = "c", ["ö"] = "oe", ["ü"] = "ue" })))
 end
 local words: { [string]: string }? = nil
 local function use_language(id: string)
     -- Only the language in use is loaded, and folded where it is.
     local t: { [string]: string }? = if id == "es" then require("completionist_lang_es")
         elseif id == "ro" then require("completionist_lang_ro")
-        elseif id == "de" then require("completionist_lang_de") else nil
+        elseif id == "de" then require("completionist_lang_de")
+        elseif id == "pt" then require("completionist_lang_pt") else nil
     if t ~= nil then
         for k, v in pairs(t) do
             t[k] = fold(v)
@@ -112,7 +114,7 @@ local SETTINGS: { any } = {
         choices = { { "auto", "Automatic", "PlayStation names when the controller is not an Xbox one (VISE only sees Xbox ones)." },
             { "ps", "PlayStation" }, { "xbox", "Xbox" } } },
     { id = "lang", name = "Language", start = "en", hint = "The language of this menu. Names from the game stay in English.",
-        choices = { { "en", "English" }, { "es", "Español" }, { "ro", fold("Română") }, { "de", "Deutsch" } } },
+        choices = { { "en", "English" }, { "es", "Español" }, { "ro", fold("Română") }, { "de", "Deutsch" }, { "pt", fold("Português (BR)") } } },
 }
 local PS5 = (vise :: any).platform == "ps5"
 if PS5 then

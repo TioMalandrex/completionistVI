@@ -324,6 +324,8 @@ T.test("the report goes to the log", function()
     tap("RIGHT") -- Romanian
     tap("RIGHT") -- German
     T.logged("settings: lang de")
+    tap("RIGHT") -- Brazilian Portuguese
+    T.logged("settings: lang pt")
     tap("RIGHT") -- back to English
     T.logged("settings: lang en")
 end)
